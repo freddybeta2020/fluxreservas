@@ -38,8 +38,8 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Creación de workflow de CI para Pull Requests en `.github/workflows/ci.yml`.
 - Auditoría inicial documentada en `docs/AUDIT_ENTREGA_0.md` e informe de entrega en `docs/ENTREGA_0_1_REPORT.md`.
 
-### Entrega Técnica 1 — Base de datos, RLS y Contexto Multi-Tenant (En revisión)
+### Entrega Técnica 1 — Base de datos, RLS y Contexto Multi-Tenant
 - Integración de Drizzle ORM (`drizzle-orm`, `postgres`, `drizzle-kit`) con `prepare: false` para Supavisor Transaction pooling.
-- Creación de migración SQL `supabase/migrations/0001_init.sql` (12 tablas de `DATABASE.md` v0.2, `btree_gist`, `EXCLUDE USING GiST`, FKs compuestas, `FORCE ROW LEVEL SECURITY`, rol `flux_app`, función pública `get_public_site_by_slug` sin PII y seed del plan `emprendedor` a `$60.000 COP`).
+- Creación y verificación en Supabase de migración SQL `supabase/migrations/0001_init.sql` (12 tablas de `DATABASE.md` v0.2, `btree_gist`, `EXCLUDE USING GiST`, FKs compuestas, `FORCE ROW LEVEL SECURITY`, rol `flux_app`, función pública `get_public_site_by_slug` sin PII y seed del plan `emprendedor` a `$60.000 COP`).
 - Implementación de `src/shared/db/` (`schema.ts`, `client.ts`, `context.ts` con `withTenantContext` / `set_config` local).
-- Creación de pruebas unitarias (`tests/unit/db-context.test.ts`) e integración (`tests/integration/rls-and-occupancy.test.ts`, pendiente de `DATABASE_URL` en Supabase para ejecución real).
+- Pruebas unitarias (`tests/unit/db-context.test.ts`: 11/11 aprobadas) e integración contra Supabase PostgreSQL (`tests/integration/rls-and-occupancy.test.ts`: 6/6 aprobadas).

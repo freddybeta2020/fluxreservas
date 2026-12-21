@@ -312,6 +312,11 @@ GRANT SELECT, INSERT ON audit_logs TO flux_app;
 
 -- 5. Row Level Security (ENABLE + FORCE) y políticas explícitas fail-closed
 
+-- Tablas raíz sin organization_id (evita bloqueo si Supabase activa auto-RLS)
+ALTER TABLE users DISABLE ROW LEVEL SECURITY;
+ALTER TABLE organizations DISABLE ROW LEVEL SECURITY;
+ALTER TABLE plans DISABLE ROW LEVEL SECURITY;
+
 -- organization_members
 ALTER TABLE organization_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organization_members FORCE ROW LEVEL SECURITY;

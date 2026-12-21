@@ -96,8 +96,8 @@ Tareas:
 - [x] Configurar Tailwind CSS.
 - [x] Configurar Git.
 - [x] Crear repositorio en GitHub.
-- [ ] Configurar variables de entorno.
-- [ ] Configurar PostgreSQL.
+- [x] Configurar variables de entorno.
+- [x] Configurar PostgreSQL.
 - [x] Configurar herramientas de pruebas.
 - [ ] Configurar reglas para Antigravity.
 - [x] Configurar integración continua.

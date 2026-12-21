@@ -44,7 +44,7 @@ de la aplicación.
 - [x] Creación de README.md y docs/CHANGELOG.md.
 - [x] Entrega Técnica 0: Inicialización controlada de Next.js (App Router), TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial verificada.
 - [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
-- [ ] Entrega Técnica 1 (En revisión / pendiente conexión Supabase): Migración SQL `0001_init.sql`, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y suite de pruebas unitarias e integración RLS/GiST preparadas.
+- [x] Entrega Técnica 1: Migración SQL `0001_init.sql` aplicada en Supabase, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y pruebas unitarias (`11/11`) e integración RLS/GiST (`6/6`) verificadas contra PostgreSQL real.
 
 ---
 
@@ -99,7 +99,7 @@ Pruebas unitarias:
 Ejecutadas (`npm run test:unit:coverage`): 2 archivos de pruebas, 11 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10).
 
 Pruebas de integración:
-Creadas en `tests/integration/rls-and-occupancy.test.ts` (aislamiento RLS, FKs compuestas, `EXCLUDE USING GiST`, `get_public_site_by_slug`), pero **no ejecutadas contra PostgreSQL real** por ausencia de `DATABASE_URL` en `.env.local`.
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 1 archivo, 6/6 pruebas aprobadas en 10.00s (aislamiento Org A vs Org B, fail-closed `flux_app`, FKs compuestas cruzadas, `EXCLUDE USING GiST` `[10,12)+[12,14)` vs `[11,13)`, liberación en cancelación y `get_public_site_by_slug` sin PII).
 
 Pruebas end-to-end:
 Ejecutadas (`npx playwright test` / `npm run test:e2e`): 2/2 APROBADAS en 5,3 segundos (`desktop-chromium` y `mobile-chromium` sobre `/`).
@@ -156,13 +156,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 1 (Cimientos de BD, Drizzle ORM, RLS y Contexto Multi-Tenant) — Implementación en rama `feat/entrega-1-database-rls`.
+Entrega Técnica 1 (Cimientos de BD, Drizzle ORM, RLS y Contexto Multi-Tenant) — Verificada contra Supabase PostgreSQL en rama `feat/entrega-1-database-rls`.
 
 Resultado:
-Migración `supabase/migrations/0001_init.sql`, esquema Drizzle ORM, `withTenantContext`, `.env.example` y pruebas unitarias/integración preparadas. `typecheck`, `lint`, `build` y `test:unit:coverage` (11/11) aprobados; ejecución de migración y pruebas de integración reales pendientes de configurar `DATABASE_URL` en `.env.local`.
+Migración `supabase/migrations/0001_init.sql` aplicada y validada en Supabase; esquema Drizzle ORM y `withTenantContext` operativos; `typecheck`, `lint`, `build`, `test:unit:coverage` (11/11) y `test:integration` (6/6) aprobados.
 
 Evidencia:
-Ejecución exitosa de `npm run typecheck`, `npm run lint`, `npm run build` y `npm run test:unit:coverage` (11/11), más auditoría independiente en `docs/ENTREGA_1_REPORT.md`.
+Ejecución exitosa de `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit:coverage` (11/11) y `npx dotenv run -f .env.local -- npm run test:integration` (6/6 en 10.00s), documentado en `docs/ENTREGA_1_REPORT.md`.
 
 ---
 

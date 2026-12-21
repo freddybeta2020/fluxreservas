@@ -1,7 +1,7 @@
 # Informe de Entrega Técnica 1 — Cimientos de Base de Datos, RLS y Contexto Multi-Tenant
 
 **Rama:** `feat/entrega-1-database-rls`  
-**Estado:** EN REVISIÓN (código, SQL y pruebas unitarias completados; migración y pruebas de integración reales pendientes de `DATABASE_URL` en Supabase)
+**Estado:** COMPLETADA Y VERIFICADA CONTRA SUPABASE POSTGRESQL (pendiente de revisión y Pull Request hacia `main`)
 
 ---
 
@@ -45,13 +45,14 @@ El desarrollo se ejecutó mediante dos subagentes especializados:
 | **ESLint** | `npm run lint` | **Aprobado** (código `0`) |
 | **Pruebas unitarias + cobertura** | `npm run test:unit:coverage` | **Aprobado** (`2` archivos, `11/11` pruebas aprobadas) |
 | **Build producción** | `npm run build` | **Aprobado** (código `0`) |
-| **Pruebas de integración RLS / GiST** | `npm run test:integration` | **NO EJECUTADAS** contra PostgreSQL real (`DATABASE_URL` no configurada en `.env.local`) |
+| **Pruebas de integración RLS / GiST** | `npx dotenv run -f .env.local -- npm run test:integration` | **Aprobado** (`1` archivo, `6/6` pruebas aprobadas en `10.00s` contra Supabase PostgreSQL real) |
 
 ---
 
 ## 4. Hallazgos y Riesgos Pendientes
 
-1. **Conexión a Supabase pendiente:** Falta configurar `.env.local` con `DATABASE_URL` de Supabase para aplicar `0001_init.sql` y ejecutar `npm run test:integration` contra PostgreSQL real.
+1. **Auto-RLS en Supabase sobre tablas raíz (resuelto):** Al tener habilitado "Enable RLS on new tables automatically" en Supabase, se requirió deshabilitar explícitamente RLS en `users`, `organizations` y `plans` (tablas raíz sin `organization_id`), manteniendo `FORCE ROW LEVEL SECURITY` en las 9 tablas multi-tenant. Se incorporó en `0001_init.sql`.
 2. **PR previa pendiente en GitHub:** La rama `chore/entrega-0.1-quality` todavía no estaba fusionada en `main` en GitHub al iniciar esta entrega, por lo que `feat/entrega-1-database-rls` partió desde `chore/entrega-0.1-quality`.
 3. **Observación de auditoría sobre `users` y `organizations`:** Al no tener RLS por ser tablas raíz, los módulos de la Entrega 2 deberán aplicar filtros estrictos por `auth_provider_id` / `organization_id` en el servidor.
 4. **Vulnerabilidades en `devDependencies`:** `drizzle-kit` introdujo `4` vulnerabilidades moderadas reportadas por npm al instalar herramientas de desarrollo (sin impacto en dependencias de producción).
+5. **Higiene de credenciales:** Se recordó rotar la contraseña de BD en Supabase tras las pruebas iniciales y nunca versionar `.env.local`.
