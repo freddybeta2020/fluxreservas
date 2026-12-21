@@ -93,9 +93,25 @@ export async function signUpAction(
   });
 
   if (error) {
+    console.error("[signUpAction] Supabase signUp error:", error.code, error.message);
     const normalizedMessage = error.message.toLowerCase();
     if (normalizedMessage.includes("already registered")) {
       return { error: "Ya existe una cuenta registrada con este correo electrónico." };
+    }
+    if (
+      normalizedMessage.includes("rate limit") ||
+      error.code === "over_email_send_rate_limit"
+    ) {
+      return {
+        error:
+          "Se alcanzó el límite temporal de envíos de correo de Supabase. Intenta nuevamente en unos minutos.",
+      };
+    }
+    if (normalizedMessage.includes("password")) {
+      return {
+        error:
+          "La contraseña no cumple con los requisitos de seguridad. Usa letras, números y al menos 8 caracteres.",
+      };
     }
     return { error: "No pudimos crear tu cuenta. Verifica tus datos e intenta nuevamente." };
   }

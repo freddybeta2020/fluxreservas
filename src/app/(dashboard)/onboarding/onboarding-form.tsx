@@ -55,6 +55,7 @@ export function OnboardingForm() {
           id="org-name"
           name="name"
           type="text"
+          autoComplete="organization"
           required
           minLength={2}
           maxLength={200}
