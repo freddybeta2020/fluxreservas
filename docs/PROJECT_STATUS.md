@@ -43,6 +43,8 @@ de la aplicación.
 - [x] Diseño conceptual de arquitectura (docs/ARCHITECTURE.md v0.2).
 - [x] Creación de README.md y docs/CHANGELOG.md.
 - [x] Entrega Técnica 0: Inicialización controlada de Next.js (App Router), TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial verificada.
+- [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
+- [x] Entrega Técnica 1: Migración SQL `0001_init.sql` aplicada en Supabase, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y pruebas unitarias (`11/11`) e integración RLS/GiST (`6/6`) verificadas contra PostgreSQL real.
 
 ---
 
@@ -94,27 +96,27 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-No ejecutadas.
+Ejecutadas (`npm run test:unit:coverage`): 2 archivos de pruebas, 11 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10).
 
 Pruebas de integración:
-No ejecutadas.
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 1 archivo, 6/6 pruebas aprobadas en 10.00s (aislamiento Org A vs Org B, fail-closed `flux_app`, FKs compuestas cruzadas, `EXCLUDE USING GiST` `[10,12)+[12,14)` vs `[11,13)`, liberación en cancelación y `get_public_site_by_slug` sin PII).
 
 Pruebas end-to-end:
-No ejecutadas.
+Ejecutadas (`npx playwright test` / `npm run test:e2e`): 2/2 APROBADAS en 5,3 segundos (`desktop-chromium` y `mobile-chromium` sobre `/`).
 
 Pruebas de seguridad:
-No ejecutadas.
+Ejecutadas parcialmente (`npm audit`: 0 vulnerabilidades; escaneo de secretos en archivos rastreados: 0 coincidencias). Pruebas de aislamiento multi-tenant/RLS pendientes de implementación en Entrega 1.
 
 Pruebas responsive:
-No ejecutadas.
+Verificadas en `/` mediante Playwright (`mobile-chromium` sin desbordamiento horizontal).
 
-Validaciones estáticas y de compilación (Entrega Técnica 0):
+Validaciones estáticas y de compilación:
 - `npm run typecheck` (`tsc --noEmit`): Aprobado.
 - `npm run lint` (`eslint .`): Aprobado.
 - `npm run build` (`next build` 16.5.3 Turbopack): Aprobado.
 
 Motivo de pruebas funcionales pendientes:
-Solo se ha ejecutado la inicialización técnica base sin lógica de negocio ni base de datos.
+La lógica de negocio, autenticación y base de datos se implementarán a partir de la Entrega Técnica 1.
 
 ---
 
@@ -154,13 +156,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 0 - Inicialización controlada.
+Entrega Técnica 1 (Cimientos de BD, Drizzle ORM, RLS y Contexto Multi-Tenant) — Verificada contra Supabase PostgreSQL en rama `feat/entrega-1-database-rls`.
 
 Resultado:
-Proyecto Next.js 16.5.3 (App Router) con TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial funcional sin conexión a base de datos ni servicios externos.
+Migración `supabase/migrations/0001_init.sql` aplicada y validada en Supabase; esquema Drizzle ORM y `withTenantContext` operativos; `typecheck`, `lint`, `build`, `test:unit:coverage` (11/11) y `test:integration` (6/6) aprobados.
 
 Evidencia:
-Ejecución exitosa (código de salida 0) de `npm run typecheck`, `npm run lint` y `npm run build`.
+Ejecución exitosa de `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit:coverage` (11/11) y `npx dotenv run -f .env.local -- npm run test:integration` (6/6 en 10.00s), documentado en `docs/ENTREGA_1_REPORT.md`.
 
 ---
 

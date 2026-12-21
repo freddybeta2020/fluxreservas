@@ -8,10 +8,21 @@
 /out/
 /build
 
-# Environment
+# Environment & secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+
+# Deployment
+/.vercel
+
+# Testing & coverage artifacts
+/coverage
+/playwright-report
+/test-results
 
 # Debug & OS
 npm-debug.log*

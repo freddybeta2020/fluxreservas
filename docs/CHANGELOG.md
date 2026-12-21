@@ -29,3 +29,17 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Inicialización del proyecto Next.js (16.5.3, App Router) con TypeScript (`strict: true`), Tailwind CSS v4 y ESLint (`eslint-config-next`).
 - Creación de estructura modular base por dominios en `src/modules/` (10 módulos) y `src/shared/`, más página inicial de verificación en `src/app/page.tsx`.
 - Validaciones ejecutadas y aprobadas: `npm run typecheck`, `npm run lint` y `npm run build` (sin conexión a base de datos, Auth ni servicios externos).
+
+### Entrega Técnica 0.1 — Calidad, pruebas automatizadas y seguridad
+- Configuración de Vitest (`vitest.config.mts`) con resolución de alias `@/*`, cobertura v8 y prueba inicial en `tests/unit/modules.test.ts`.
+- Configuración de Playwright (`playwright.config.ts`) para escritorio y móvil con prueba inicial en `tests/e2e/home.spec.ts`.
+- Corrección de `src/app/icon.svg` para eliminar el error `404` de favicon detectado por la prueba E2E.
+- Refuerzo de `.gitignore` para llaves privadas, `.vercel` y artefactos de cobertura/pruebas.
+- Creación de workflow de CI para Pull Requests en `.github/workflows/ci.yml`.
+- Auditoría inicial documentada en `docs/AUDIT_ENTREGA_0.md` e informe de entrega en `docs/ENTREGA_0_1_REPORT.md`.
+
+### Entrega Técnica 1 — Base de datos, RLS y Contexto Multi-Tenant
+- Integración de Drizzle ORM (`drizzle-orm`, `postgres`, `drizzle-kit`) con `prepare: false` para Supavisor Transaction pooling.
+- Creación y verificación en Supabase de migración SQL `supabase/migrations/0001_init.sql` (12 tablas de `DATABASE.md` v0.2, `btree_gist`, `EXCLUDE USING GiST`, FKs compuestas, `FORCE ROW LEVEL SECURITY`, rol `flux_app`, función pública `get_public_site_by_slug` sin PII y seed del plan `emprendedor` a `$60.000 COP`).
+- Implementación de `src/shared/db/` (`schema.ts`, `client.ts`, `context.ts` con `withTenantContext` / `set_config` local).
+- Pruebas unitarias (`tests/unit/db-context.test.ts`: 11/11 aprobadas) e integración contra Supabase PostgreSQL (`tests/integration/rls-and-occupancy.test.ts`: 6/6 aprobadas).

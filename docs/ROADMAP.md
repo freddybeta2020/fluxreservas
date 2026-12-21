@@ -87,20 +87,20 @@ Prototipos revisados antes del desarrollo.
 
 # FASE 4. CONFIGURACIÓN DEL PROYECTO
 
-Estado: En progreso (Entrega Técnica 0 completada)
+Estado: En progreso (Entrega Técnica 0.1 completada)
 
 Tareas:
 
 - [x] Inicializar el proyecto Next.js.
 - [x] Configurar TypeScript.
 - [x] Configurar Tailwind CSS.
-- [ ] Configurar Git.
-- [ ] Crear repositorio en GitHub.
-- [ ] Configurar variables de entorno.
-- [ ] Configurar PostgreSQL.
-- [ ] Configurar herramientas de pruebas.
+- [x] Configurar Git.
+- [x] Crear repositorio en GitHub.
+- [x] Configurar variables de entorno.
+- [x] Configurar PostgreSQL.
+- [x] Configurar herramientas de pruebas.
 - [ ] Configurar reglas para Antigravity.
-- [ ] Configurar integración continua.
+- [x] Configurar integración continua.
 
 Criterio de finalización:
 Proyecto ejecutándose correctamente
