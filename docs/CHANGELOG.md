@@ -43,3 +43,10 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Creación y verificación en Supabase de migración SQL `supabase/migrations/0001_init.sql` (12 tablas de `DATABASE.md` v0.2, `btree_gist`, `EXCLUDE USING GiST`, FKs compuestas, `FORCE ROW LEVEL SECURITY`, rol `flux_app`, función pública `get_public_site_by_slug` sin PII y seed del plan `emprendedor` a `$60.000 COP`).
 - Implementación de `src/shared/db/` (`schema.ts`, `client.ts`, `context.ts` con `withTenantContext` / `set_config` local).
 - Pruebas unitarias (`tests/unit/db-context.test.ts`: 11/11 aprobadas) e integración contra Supabase PostgreSQL (`tests/integration/rls-and-occupancy.test.ts`: 6/6 aprobadas).
+
+### Entrega Técnica 2 — Identidad, Supabase Auth y Organizaciones (En revisión)
+- Integración de `@supabase/supabase-js` y `@supabase/ssr` con verificación estricta `supabase.auth.getUser()` en servidor y sincronización en `public.users`.
+- Implementación de rutas `/login`, `/registro`, `/recuperar-contrasena`, `/recuperar-contrasena/nueva`, `/auth/callback` (protegido contra Open Redirect), `/onboarding` y `/dashboard`.
+- Creación atómica de organización (`organizations`, `organization_members`, `subscriptions` plan `emprendedor`, `site_settings`, `audit_logs`) con `set_config` local y validación de `slug` DNS/reservados.
+- Nueva migración `supabase/migrations/0002_user_memberships_fn.sql` (`get_user_organizations` con `SECURITY DEFINER` y `SET search_path = public, pg_temp`).
+- Pruebas unitarias ampliadas (`tests/unit/organizations-slug.test.ts`: 20/20 pruebas aprobadas) y suite E2E `tests/e2e/auth-routes.spec.ts`.

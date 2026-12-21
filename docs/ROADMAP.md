@@ -110,21 +110,21 @@ en el entorno de desarrollo.
 
 # FASE 5. DESARROLLO DEL MVP
 
-Estado: Pendiente
+Estado: En progreso (Entrega Técnica 2 implementada)
 
 ## Módulo 1. Usuarios
 
-- [ ] Registro.
-- [ ] Inicio de sesión.
-- [ ] Recuperación de contraseña.
+- [x] Registro.
+- [x] Inicio de sesión.
+- [x] Recuperación de contraseña.
 - [ ] Roles y permisos.
 
 ## Módulo 2. Organizaciones
 
-- [ ] Crear organización.
+- [x] Crear organización.
 - [ ] Editar información.
 - [ ] Asociar usuarios.
-- [ ] Aislamiento de datos.
+- [x] Aislamiento de datos.
 
 ## Módulo 3. Alojamientos
 

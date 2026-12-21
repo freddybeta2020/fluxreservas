@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const MODULES = [
   "Identidad y autenticación",
   "Organizaciones",
@@ -28,6 +30,21 @@ export default function HomePage() {
           turísticos. Entorno base inicializado con Next.js (App Router),
           TypeScript, Tailwind CSS y arquitectura modular por dominios.
         </p>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          >
+            Iniciar sesión
+          </Link>
+          <Link
+            href="/registro"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          >
+            Crear cuenta
+          </Link>
+        </div>
 
         <section className="mt-8 border-t border-slate-100 pt-6">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
