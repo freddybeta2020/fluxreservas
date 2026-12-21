@@ -1,0 +1,31 @@
+# FLUXBOOKING
+## Registro de cambios (Changelog)
+
+Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las reglas de `docs/ROADMAP.md`.
+
+> **Nota:** El proyecto se encuentra en fase de planificación y diseño. Todavía no existe código implementado ni versiones desplegadas.
+
+---
+
+## [0.1.0 - Planificación y diseño conceptual] (En progreso)
+
+### Documentación y definición de producto
+- Definición inicial de la visión del producto, público objetivo y alcance preliminar del MVP.
+- Creación de la estructura documental base: `PROJECT_CONTEXT.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md` y `docs/PROJECT_STATUS.md`.
+
+### Decisiones de arquitectura y producto (`DEC-011` a `DEC-015`)
+- `DEC-011`: Definición de relación `1 organización = 1 alojamiento = 1 sitio público` para el MVP.
+- `DEC-012`: Definición de estrategia multi-tenant de defensa en profundidad con `organization_id` obligatorio y Row Level Security (RLS).
+- `DEC-013`: Incorporación de `UNIT_OCCUPANCY` como fuente única de verdad e intervalos semiabiertos `[check_in, check_out)` para reutilización del día de salida.
+- `DEC-014`: Definición del flujo público de consultas por WhatsApp, validación de huéspedes (`adults`, `children`), cálculo estimado en COP y restricciones de fechas con zona horaria del alojamiento.
+- `DEC-015`: Actualización de la hipótesis comercial del plan *Emprendedor* de \$40.000 COP a \$60.000 COP mensuales (pendiente de validación financiera).
+
+### Diseño técnico v0.2 y consolidación
+- Actualización de `docs/DATABASE.md` a v0.2 (claves foráneas compuestas, `UNIT_OCCUPANCY`, `AUDIT_LOGS`, campos comerciales de `DEC-014`, separación público/privado y políticas de borrado).
+- Actualización de `docs/ARCHITECTURE.md` a v0.2 (monolito modular, superficies pública/privada, RBAC inicial, motor de reservas y concurrencia, subdominios y caché).
+- Consolidación documental: eliminación de duplicación de `DEC-013` en `docs/DECISIONS.md`, creación inicial de `README.md` y `docs/CHANGELOG.md`, y sincronización de `PROJECT_CONTEXT.md`, `docs/ROADMAP.md` y `docs/PROJECT_STATUS.md`.
+
+### Entrega Técnica 0 — Inicialización controlada
+- Inicialización del proyecto Next.js (16.5.3, App Router) con TypeScript (`strict: true`), Tailwind CSS v4 y ESLint (`eslint-config-next`).
+- Creación de estructura modular base por dominios en `src/modules/` (10 módulos) y `src/shared/`, más página inicial de verificación en `src/app/page.tsx`.
+- Validaciones ejecutadas y aprobadas: `npm run typecheck`, `npm run lint` y `npm run build` (sin conexión a base de datos, Auth ni servicios externos).

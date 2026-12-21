@@ -1,0 +1,188 @@
+# FLUXBOOKING
+
+## Estado actual del proyecto
+
+**Proyecto:** FluxBooking
+**Versión:** 0.1.0 (planificada)
+**Fase actual:** Arquitectura técnica conceptual (Fase 2 en progreso)
+**Estado general:** En planificación y diseño (sin código implementado)
+**Responsable:** Jhon Fredy Betancur
+
+---
+
+## 1. Resumen ejecutivo
+
+FluxBooking es una plataforma SaaS orientada
+a propietarios de alojamientos turísticos.
+
+Permitirá crear páginas web mediante plantillas
+y administrar la disponibilidad de unidades
+de alojamiento desde un panel centralizado.
+
+El proyecto se encuentra actualmente
+en fase de planificación.
+
+Todavía no se ha iniciado el desarrollo
+de la aplicación.
+
+---
+
+## 2. Avances completados
+
+- [x] Definición inicial de la idea de negocio.
+- [x] Identificación del público objetivo.
+- [x] Propuesta inicial de suscripción mensual.
+- [x] Definición preliminar del MVP.
+- [x] Creación de la estructura documental.
+- [x] Creación de PROJECT_CONTEXT.md.
+- [x] Creación de DECISIONS.md.
+- [x] Creación de ROADMAP.md.
+- [x] Creación de PROJECT_STATUS.md.
+- [x] Definición de decisiones DEC-011 a DEC-015.
+- [x] Diseño conceptual de base de datos (docs/DATABASE.md v0.2).
+- [x] Diseño conceptual de arquitectura (docs/ARCHITECTURE.md v0.2).
+- [x] Creación de README.md y docs/CHANGELOG.md.
+- [x] Entrega Técnica 0: Inicialización controlada de Next.js (App Router), TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial verificada.
+
+---
+
+## 3. Trabajo en progreso
+
+Actualmente:
+
+- Base técnica inicializada (Entrega Técnica 0) sin lógica de negocio ni conexiones externas.
+- Pendiente selección definitiva de ORM (Drizzle recomendado), proveedor de Auth, Storage y Cloud antes de la Entrega 1.
+
+No hay funcionalidades de negocio implementadas.
+
+---
+
+## 4. Próximas tareas
+
+Prioridad alta:
+
+1. Seleccionar proveedor de autenticación gestionada.
+2. Seleccionar ORM compatible con RLS y `EXCLUDE USING GiST`.
+3. Seleccionar plataforma cloud (Wildcard SSL) y PostgreSQL gestionado.
+4. Seleccionar servicio de almacenamiento de objetos y límites de `MEDIA`.
+5. Validar financieramente el plan Emprendedor ($60.000 COP/mes).
+
+Prioridad media:
+
+6. Diseñar las interfaces UX/UI (Fase 3).
+7. Definir la primera plantilla.
+8. Preparar el entorno de desarrollo (Fase 4).
+
+---
+
+## 5. Estado de los módulos
+
+| Módulo          | Estado      |
+| --------------- | ----------- |
+| Autenticación   | No iniciado |
+| Organizaciones  | No iniciado |
+| Alojamientos    | No iniciado |
+| Unidades        | No iniciado |
+| Reservas        | No iniciado |
+| Calendario      | No iniciado |
+| Sitios públicos | No iniciado |
+| Administración  | No iniciado |
+| Suscripciones   | No iniciado |
+
+---
+
+## 6. Estado de las pruebas
+
+Pruebas unitarias:
+No ejecutadas.
+
+Pruebas de integración:
+No ejecutadas.
+
+Pruebas end-to-end:
+No ejecutadas.
+
+Pruebas de seguridad:
+No ejecutadas.
+
+Pruebas responsive:
+No ejecutadas.
+
+Validaciones estáticas y de compilación (Entrega Técnica 0):
+- `npm run typecheck` (`tsc --noEmit`): Aprobado.
+- `npm run lint` (`eslint .`): Aprobado.
+- `npm run build` (`next build` 16.5.3 Turbopack): Aprobado.
+
+Motivo de pruebas funcionales pendientes:
+Solo se ha ejecutado la inicialización técnica base sin lógica de negocio ni base de datos.
+
+---
+
+## 7. Problemas conocidos
+
+No existen errores de ejecución registrados.
+
+Esto no significa que el sistema esté libre
+de errores, sino que todavía no se ha
+desarrollado ni probado.
+
+---
+
+## 8. Riesgos identificados
+
+- Rentabilidad del plan de $60.000 COP.
+- Complejidad de integraciones externas.
+- Seguridad de datos entre organizaciones.
+- Prevención de reservas duplicadas.
+- Costos de infraestructura.
+- Escalabilidad del servicio.
+- Dependencia de servicios externos.
+
+---
+
+## 9. Decisiones pendientes
+
+- Confirmación definitiva del stack tecnológico.
+- Selección del proveedor de autenticación.
+- Selección de infraestructura.
+- Diseño de la base de datos.
+- Definición del sistema de pagos.
+- Validación comercial del precio inicial.
+
+---
+
+## 10. Último avance
+
+Actividad:
+Entrega Técnica 0 - Inicialización controlada.
+
+Resultado:
+Proyecto Next.js 16.5.3 (App Router) con TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial funcional sin conexión a base de datos ni servicios externos.
+
+Evidencia:
+Ejecución exitosa (código de salida 0) de `npm run typecheck`, `npm run lint` y `npm run build`.
+
+---
+
+## 11. Reglas de actualización
+
+Este archivo deberá actualizarse cuando:
+
+1. Se complete una funcionalidad.
+2. Se detecte un problema importante.
+3. Se modifique la arquitectura.
+4. Se ejecute una batería de pruebas.
+5. Se publique una nueva versión.
+6. Se tome una decisión relevante.
+
+Cada actualización deberá indicar:
+
+- Fecha.
+- Cambio realizado.
+- Responsable.
+- Estado.
+- Evidencia verificable.
+- Problemas pendientes.
+
+Nunca se deberán inventar avances
+ni resultados de pruebas.
