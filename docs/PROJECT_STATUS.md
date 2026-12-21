@@ -45,7 +45,8 @@ de la aplicación.
 - [x] Entrega Técnica 0: Inicialización controlada de Next.js (App Router), TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial verificada.
 - [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
 - [x] Entrega Técnica 1: Migración SQL `0001_init.sql` aplicada en Supabase, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y pruebas unitarias (`11/11`) e integración RLS/GiST (`6/6`) verificadas contra PostgreSQL real.
-- [x] Entrega Técnica 2 (En revisión): Autenticación con Supabase Auth SSR (`/login`, `/registro`, `/recuperar-contrasena`, `/auth/callback`), creación atómica de organización en `/onboarding`, `0002_user_memberships_fn.sql` (`get_user_organizations`), `/dashboard` protegido y pruebas unitarias (`20/20`).
+- [x] Entrega Técnica 2: Autenticación con Supabase Auth SSR (`/login`, `/registro`, `/recuperar-contrasena`, `/auth/callback`), creación atómica de organización en `/onboarding`, `0002_user_memberships_fn.sql` (`get_user_organizations`), `/dashboard` protegido y pruebas unitarias (`20/20`).
+- [x] Entrega Técnica 3 (En revisión): Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` con escritura exclusiva vía servidor), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria`, pruebas unitarias (`26/26`), integración (`9/9` contra Supabase) y E2E (`18/18`).
 
 ---
 
@@ -84,8 +85,8 @@ Prioridad media:
 | --------------- | ----------- |
 | Autenticación   | Implementado (Entrega 2) |
 | Organizaciones  | Implementado base/onboarding (Entrega 2) |
-| Alojamientos    | No iniciado |
-| Unidades        | No iniciado |
+| Alojamientos    | Implementado (Entrega 3) |
+| Unidades        | Implementado (Entrega 3) |
 | Reservas        | No iniciado |
 | Calendario      | No iniciado |
 | Sitios públicos | No iniciado |
@@ -97,13 +98,13 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 3 archivos de pruebas, 20 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9).
+Ejecutadas (`npm run test:unit`): 4 archivos de pruebas, 26 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 6/6).
 
 Pruebas de integración:
-Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 1 archivo, 6/6 pruebas aprobadas en 10.00s (aislamiento Org A vs Org B, fail-closed `flux_app`, FKs compuestas cruzadas, `EXCLUDE USING GiST` `[10,12)+[12,14)` vs `[11,13)`, liberación en cancelación y `get_public_site_by_slug` sin PII).
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 2 archivos, 9/9 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3).
 
 Pruebas end-to-end:
-Ejecutadas (`npm run test:e2e`): 12/12 pruebas aprobadas en 19.4s (`desktop-chromium` y `mobile-chromium` sobre `/`, `/login`, `/registro`, `/recuperar-contrasena` y redirección protegida de `/dashboard` y `/onboarding`).
+Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 17.1s (`desktop-chromium` y `mobile-chromium` sobre `/`, `/login`, `/registro`, `/recuperar-contrasena` y redirección protegida de `/dashboard`, `/dashboard/alojamiento`, `/dashboard/unidades`, `/dashboard/galeria` y `/onboarding`).
 
 Pruebas de seguridad:
 Ejecutadas parcialmente (`npm audit`: 0 vulnerabilidades; escaneo de secretos en archivos rastreados: 0 coincidencias). Pruebas de aislamiento multi-tenant/RLS pendientes de implementación en Entrega 1.
@@ -157,13 +158,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 2 (Identidad, Supabase Auth y Organizaciones) — Implementación en rama `feat/entrega-2-auth-organizations`.
+Entrega Técnica 3 (Alojamientos, Unidades, Fotografías y Auditoría) — Implementación y verificación en rama `feat/entrega-3-properties-units-media`.
 
 Resultado:
-Flujos de registro, login, recuperación de contraseña, callback PKCE seguro, onboarding atómico de organización (`emprendedor`, `site_settings`, `audit_logs`) y dashboard protegido implementados con `typecheck`, `lint`, `build` y `test:unit` (20/20) aprobados. Pendiente aplicar `0002_user_memberships_fn.sql` en Supabase y configurar `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` en `.env.local` para pruebas funcionales en vivo.
+Gestión de alojamiento único (`DEC-011`), unidades con cuota `max_units = 2` serializada con `FOR UPDATE`, galería en Supabase Storage (`0003_storage_bucket.sql` endurecida), `audit_logs` y vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria` operativas.
 
 Evidencia:
-Ejecución exitosa de `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (20/20) y `npm run test:e2e` (12/12 en 19.4s), más auditoría independiente en `docs/ENTREGA_2_REPORT.md`.
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (26/26), `npm run test:integration` (9/9 contra Supabase) y `npm run test:e2e` (18/18 en 17.1s), más auditoría en `docs/ENTREGA_3_REPORT.md`.
 
 ---
 

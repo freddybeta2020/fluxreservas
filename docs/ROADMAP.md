@@ -110,7 +110,7 @@ en el entorno de desarrollo.
 
 # FASE 5. DESARROLLO DEL MVP
 
-Estado: En progreso (Entrega Técnica 2 implementada)
+Estado: En progreso (Entrega Técnica 3 implementada)
 
 ## Módulo 1. Usuarios
 
@@ -128,10 +128,10 @@ Estado: En progreso (Entrega Técnica 2 implementada)
 
 ## Módulo 3. Alojamientos
 
-- [ ] Registrar alojamiento.
-- [ ] Editar información.
-- [ ] Registrar unidades.
-- [ ] Administrar fotografías.
+- [x] Registrar alojamiento.
+- [x] Editar información.
+- [x] Registrar unidades.
+- [x] Administrar fotografías.
 
 ## Módulo 4. Reservas
 
@@ -156,7 +156,7 @@ Estado: En progreso (Entrega Técnica 2 implementada)
 - [ ] Dashboard.
 - [ ] Configuración general.
 - [ ] Gestión de reservas.
-- [ ] Gestión de unidades.
+- [x] Gestión de unidades.
 
 Criterio de finalización:
 Flujos principales funcionando
