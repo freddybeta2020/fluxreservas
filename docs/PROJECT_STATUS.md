@@ -44,6 +44,7 @@ de la aplicación.
 - [x] Creación de README.md y docs/CHANGELOG.md.
 - [x] Entrega Técnica 0: Inicialización controlada de Next.js (App Router), TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial verificada.
 - [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
+- [ ] Entrega Técnica 1 (En revisión / pendiente conexión Supabase): Migración SQL `0001_init.sql`, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y suite de pruebas unitarias e integración RLS/GiST preparadas.
 
 ---
 
@@ -95,10 +96,10 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit:coverage`): 1 archivo de pruebas, 1 prueba aprobada (resolución de módulos base; sin lógica de negocio implementada todavía).
+Ejecutadas (`npm run test:unit:coverage`): 2 archivos de pruebas, 11 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10).
 
 Pruebas de integración:
-No ejecutadas.
+Creadas en `tests/integration/rls-and-occupancy.test.ts` (aislamiento RLS, FKs compuestas, `EXCLUDE USING GiST`, `get_public_site_by_slug`), pero **no ejecutadas contra PostgreSQL real** por ausencia de `DATABASE_URL` en `.env.local`.
 
 Pruebas end-to-end:
 Ejecutadas (`npx playwright test` / `npm run test:e2e`): 2/2 APROBADAS en 5,3 segundos (`desktop-chromium` y `mobile-chromium` sobre `/`).
@@ -155,13 +156,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 0.1 - Calidad, pruebas automatizadas y seguridad.
+Entrega Técnica 1 (Cimientos de BD, Drizzle ORM, RLS y Contexto Multi-Tenant) — Implementación en rama `feat/entrega-1-database-rls`.
 
 Resultado:
-Infraestructura de pruebas unitarias (Vitest + cobertura), pruebas E2E (Playwright en escritorio y móvil), workflow de CI en GitHub Actions y refuerzo de `.gitignore` configurados en la rama `chore/entrega-0.1-quality`.
+Migración `supabase/migrations/0001_init.sql`, esquema Drizzle ORM, `withTenantContext`, `.env.example` y pruebas unitarias/integración preparadas. `typecheck`, `lint`, `build` y `test:unit:coverage` (11/11) aprobados; ejecución de migración y pruebas de integración reales pendientes de configurar `DATABASE_URL` en `.env.local`.
 
 Evidencia:
-Ejecución exitosa (código 0) de `npm run typecheck`, `npm run lint`, `npm run build` (APROBADO), `npm run test:unit:coverage` (1/1), `npx playwright test` (2/2 APROBADAS en 5,3 segundos) y `npm audit` (0 vulnerabilidades).
+Ejecución exitosa de `npm run typecheck`, `npm run lint`, `npm run build` y `npm run test:unit:coverage` (11/11), más auditoría independiente en `docs/ENTREGA_1_REPORT.md`.
 
 ---
 
