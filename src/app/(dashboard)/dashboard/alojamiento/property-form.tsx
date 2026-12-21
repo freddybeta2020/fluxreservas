@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   savePropertyAction,
   type PropertyActionState,
@@ -33,12 +33,119 @@ export function PropertyForm({ initialProperty, canEdit }: PropertyFormProps) {
     savePropertyAction,
     initialState
   );
+  const [isEditing, setIsEditing] = useState(initialProperty === null);
+  const [prevUpdatedAt, setPrevUpdatedAt] = useState<string | null>(
+    initialProperty?.updatedAt ? String(initialProperty.updatedAt) : null
+  );
+
+  const currentUpdatedAt = initialProperty?.updatedAt
+    ? String(initialProperty.updatedAt)
+    : null;
+
+  if (currentUpdatedAt !== prevUpdatedAt) {
+    setPrevUpdatedAt(currentUpdatedAt);
+    if (initialProperty) {
+      setIsEditing(false);
+    }
+  }
 
   const defaultTimezone =
     initialProperty?.timezone || DEFAULT_PROPERTY_TIMEZONE;
   const hasCustomTimezone = !COMMON_TIMEZONES.some(
     (tz) => tz.value === defaultTimezone
   );
+
+  if (!isEditing && initialProperty) {
+    return (
+      <div className="mt-6 space-y-6">
+        {state?.success ? (
+          <div
+            role="status"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          >
+            {state.success}
+          </div>
+        ) : null}
+
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <dt className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              Nombre del alojamiento
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-slate-900">
+              {initialProperty.name}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <dt className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              Ciudad o municipio
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-slate-900">
+              {initialProperty.city}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <dt className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              WhatsApp de contacto
+            </dt>
+            <dd className="mt-1 font-mono text-sm font-semibold text-slate-900">
+              +{initialProperty.whatsappNumber}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <dt className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              Zona horaria
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-slate-900">
+              {initialProperty.timezone}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <dt className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              Dirección
+            </dt>
+            <dd className="mt-1 text-sm text-slate-800">
+              {initialProperty.address || "No especificada"}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <dt className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              Reservas para el mismo día
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-slate-900">
+              {initialProperty.allowSameDayBooking ? "Permitidas" : "No permitidas"}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+            <dt className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              Descripción del alojamiento
+            </dt>
+            <dd className="mt-1 whitespace-pre-line text-sm text-slate-800">
+              {initialProperty.description || "Sin descripción registrada."}
+            </dd>
+          </div>
+        </dl>
+
+        {canEdit ? (
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="inline-flex items-center justify-center rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+            >
+              Editar alojamiento
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <form action={formAction} className="mt-6 space-y-6" noValidate>
@@ -232,6 +339,16 @@ export function PropertyForm({ initialProperty, canEdit }: PropertyFormProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+        {initialProperty ? (
+          <button
+            type="button"
+            onClick={() => setIsEditing(false)}
+            disabled={isPending}
+            className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+        ) : null}
         <button
           type="submit"
           disabled={isPending || !canEdit}
