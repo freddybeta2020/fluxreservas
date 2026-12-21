@@ -101,7 +101,7 @@ Pruebas de integración:
 No ejecutadas.
 
 Pruebas end-to-end:
-Ejecutadas (`npm run test:e2e`): 2 pruebas aprobadas (`desktop-chromium` y `mobile-chromium` sobre `/`).
+Ejecutadas (`npx playwright test` / `npm run test:e2e`): 2/2 APROBADAS en 5,3 segundos (`desktop-chromium` y `mobile-chromium` sobre `/`).
 
 Pruebas de seguridad:
 Ejecutadas parcialmente (`npm audit`: 0 vulnerabilidades; escaneo de secretos en archivos rastreados: 0 coincidencias). Pruebas de aislamiento multi-tenant/RLS pendientes de implementación en Entrega 1.
@@ -161,7 +161,7 @@ Resultado:
 Infraestructura de pruebas unitarias (Vitest + cobertura), pruebas E2E (Playwright en escritorio y móvil), workflow de CI en GitHub Actions y refuerzo de `.gitignore` configurados en la rama `chore/entrega-0.1-quality`.
 
 Evidencia:
-Ejecución exitosa (código 0) de `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit:coverage` (1/1), `npm run test:e2e` (2/2) y `npm audit` (0 vulnerabilidades).
+Ejecución exitosa (código 0) de `npm run typecheck`, `npm run lint`, `npm run build` (APROBADO), `npm run test:unit:coverage` (1/1), `npx playwright test` (2/2 APROBADAS en 5,3 segundos) y `npm audit` (0 vulnerabilidades).
 
 ---
 

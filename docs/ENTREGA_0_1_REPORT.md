@@ -54,9 +54,9 @@ Instaladas únicamente como `devDependencies` (`34` paquetes añadidos, `405` au
 | :--- | :--- | :---: | :--- | :--- |
 | **TypeScript** | `npm run typecheck` | `0` | Todo el proyecto | **Aprobado** (0 errores) |
 | **ESLint** | `npm run lint` | `0` | Todo el proyecto | **Aprobado** (0 errores, 0 advertencias) |
-| **Build producción** | `npm run build` | `0` | Rutas `/`, `/_not-found`, `/icon.svg` | **Aprobado** (sin advertencias) |
+| **Build producción** | `npm run build` | `0` | Rutas `/`, `/_not-found`, `/icon.svg` | **APROBADO** (sin advertencias) |
 | **Pruebas unitarias + cobertura** | `npm run test:unit:coverage` | `0` | 1 archivo, 1 prueba | **1 aprobada, 0 fallidas** (`100%` sobre stubs actuales) |
-| **Pruebas E2E** | `npm run test:e2e` | `0` | 2 proyectos (`desktop-chromium`, `mobile-chromium`) | **2 aprobadas, 0 fallidas** (`5.7s`) |
+| **Pruebas E2E** | `npx playwright test` (`npm run test:e2e`) | `0` | 2 proyectos (`desktop-chromium`, `mobile-chromium`) | **2/2 APROBADAS** (`5,3 segundos`) |
 | **Auditoría dependencias** | `npm audit` | `0` | `405` paquetes | **Aprobado** (`0 vulnerabilities`) |
 | **Escaneo de secretos** | Búsqueda de patrones en `git ls-files` | `0` | Archivos rastreados | **0 secretos detectados** |
 
