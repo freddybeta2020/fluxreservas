@@ -29,3 +29,11 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Inicialización del proyecto Next.js (16.5.3, App Router) con TypeScript (`strict: true`), Tailwind CSS v4 y ESLint (`eslint-config-next`).
 - Creación de estructura modular base por dominios en `src/modules/` (10 módulos) y `src/shared/`, más página inicial de verificación en `src/app/page.tsx`.
 - Validaciones ejecutadas y aprobadas: `npm run typecheck`, `npm run lint` y `npm run build` (sin conexión a base de datos, Auth ni servicios externos).
+
+### Entrega Técnica 0.1 — Calidad, pruebas automatizadas y seguridad
+- Configuración de Vitest (`vitest.config.mts`) con resolución de alias `@/*`, cobertura v8 y prueba inicial en `tests/unit/modules.test.ts`.
+- Configuración de Playwright (`playwright.config.ts`) para escritorio y móvil con prueba inicial en `tests/e2e/home.spec.ts`.
+- Corrección de `src/app/icon.svg` para eliminar el error `404` de favicon detectado por la prueba E2E.
+- Refuerzo de `.gitignore` para llaves privadas, `.vercel` y artefactos de cobertura/pruebas.
+- Creación de workflow de CI para Pull Requests en `.github/workflows/ci.yml`.
+- Auditoría inicial documentada en `docs/AUDIT_ENTREGA_0.md` e informe de entrega en `docs/ENTREGA_0_1_REPORT.md`.

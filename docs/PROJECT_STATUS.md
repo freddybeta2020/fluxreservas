@@ -43,6 +43,7 @@ de la aplicación.
 - [x] Diseño conceptual de arquitectura (docs/ARCHITECTURE.md v0.2).
 - [x] Creación de README.md y docs/CHANGELOG.md.
 - [x] Entrega Técnica 0: Inicialización controlada de Next.js (App Router), TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial verificada.
+- [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
 
 ---
 
@@ -94,27 +95,27 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-No ejecutadas.
+Ejecutadas (`npm run test:unit:coverage`): 1 archivo de pruebas, 1 prueba aprobada (resolución de módulos base; sin lógica de negocio implementada todavía).
 
 Pruebas de integración:
 No ejecutadas.
 
 Pruebas end-to-end:
-No ejecutadas.
+Ejecutadas (`npm run test:e2e`): 2 pruebas aprobadas (`desktop-chromium` y `mobile-chromium` sobre `/`).
 
 Pruebas de seguridad:
-No ejecutadas.
+Ejecutadas parcialmente (`npm audit`: 0 vulnerabilidades; escaneo de secretos en archivos rastreados: 0 coincidencias). Pruebas de aislamiento multi-tenant/RLS pendientes de implementación en Entrega 1.
 
 Pruebas responsive:
-No ejecutadas.
+Verificadas en `/` mediante Playwright (`mobile-chromium` sin desbordamiento horizontal).
 
-Validaciones estáticas y de compilación (Entrega Técnica 0):
+Validaciones estáticas y de compilación:
 - `npm run typecheck` (`tsc --noEmit`): Aprobado.
 - `npm run lint` (`eslint .`): Aprobado.
 - `npm run build` (`next build` 16.5.3 Turbopack): Aprobado.
 
 Motivo de pruebas funcionales pendientes:
-Solo se ha ejecutado la inicialización técnica base sin lógica de negocio ni base de datos.
+La lógica de negocio, autenticación y base de datos se implementarán a partir de la Entrega Técnica 1.
 
 ---
 
@@ -154,13 +155,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 0 - Inicialización controlada.
+Entrega Técnica 0.1 - Calidad, pruebas automatizadas y seguridad.
 
 Resultado:
-Proyecto Next.js 16.5.3 (App Router) con TypeScript, Tailwind CSS, ESLint, estructura modular en `src/modules/` y página inicial funcional sin conexión a base de datos ni servicios externos.
+Infraestructura de pruebas unitarias (Vitest + cobertura), pruebas E2E (Playwright en escritorio y móvil), workflow de CI en GitHub Actions y refuerzo de `.gitignore` configurados en la rama `chore/entrega-0.1-quality`.
 
 Evidencia:
-Ejecución exitosa (código de salida 0) de `npm run typecheck`, `npm run lint` y `npm run build`.
+Ejecución exitosa (código 0) de `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit:coverage` (1/1), `npm run test:e2e` (2/2) y `npm audit` (0 vulnerabilidades).
 
 ---
 
