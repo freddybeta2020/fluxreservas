@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireAuthenticatedUser } from "@/modules/auth";
 import { requireActiveOwnerOrganization } from "@/modules/organizations";
-import { createPendingReservation } from "./service";
+import {
+  cancelReservation,
+  confirmReservation,
+  createPendingReservation,
+  rescheduleConfirmedReservation,
+} from "./service";
 
 export type ReservationActionState = {
   error?: string;
@@ -54,5 +59,115 @@ export async function createPendingReservationAction(
 
   return {
     success: "Reserva registrada en estado pendiente correctamente.",
+  };
+}
+
+/**
+ * Server Action protegida para confirmar una reserva en estado `pending`.
+ */
+export async function confirmReservationAction(
+  _prevState: ReservationActionState,
+  formData: FormData
+): Promise<ReservationActionState> {
+  const user = await requireAuthenticatedUser();
+  const ownership = await requireActiveOwnerOrganization(user.id);
+
+  if (!ownership.ok) {
+    return { error: ownership.error };
+  }
+
+  const agreedRaw = formData.get("agreedPrice");
+  const notesRaw = formData.get("notes");
+
+  const result = await confirmReservation(
+    ownership.organization.organizationId,
+    user.id,
+    {
+      reservationId: getStringField(formData.get("reservationId")),
+      agreedPrice: typeof agreedRaw === "string" ? agreedRaw : undefined,
+      notes: typeof notesRaw === "string" ? notesRaw : undefined,
+    }
+  );
+
+  if (!result.ok) {
+    return { error: result.error };
+  }
+
+  revalidatePath("/dashboard");
+
+  return {
+    success: "Reserva confirmada correctamente.",
+  };
+}
+
+/**
+ * Server Action protegida para cancelar una reserva `pending` o `confirmed`.
+ */
+export async function cancelReservationAction(
+  _prevState: ReservationActionState,
+  formData: FormData
+): Promise<ReservationActionState> {
+  const user = await requireAuthenticatedUser();
+  const ownership = await requireActiveOwnerOrganization(user.id);
+
+  if (!ownership.ok) {
+    return { error: ownership.error };
+  }
+
+  const result = await cancelReservation(
+    ownership.organization.organizationId,
+    user.id,
+    {
+      reservationId: getStringField(formData.get("reservationId")),
+      reason: getStringField(formData.get("reason")),
+    }
+  );
+
+  if (!result.ok) {
+    return { error: result.error };
+  }
+
+  revalidatePath("/dashboard");
+
+  return {
+    success: "Reserva cancelada correctamente.",
+  };
+}
+
+/**
+ * Server Action protegida para reprogramar las fechas de una reserva `confirmed`.
+ */
+export async function rescheduleConfirmedReservationAction(
+  _prevState: ReservationActionState,
+  formData: FormData
+): Promise<ReservationActionState> {
+  const user = await requireAuthenticatedUser();
+  const ownership = await requireActiveOwnerOrganization(user.id);
+
+  if (!ownership.ok) {
+    return { error: ownership.error };
+  }
+
+  const agreedRaw = formData.get("agreedPrice");
+
+  const result = await rescheduleConfirmedReservation(
+    ownership.organization.organizationId,
+    user.id,
+    {
+      reservationId: getStringField(formData.get("reservationId")),
+      checkIn: getStringField(formData.get("checkIn")),
+      checkOut: getStringField(formData.get("checkOut")),
+      agreedPrice: typeof agreedRaw === "string" ? agreedRaw : undefined,
+    }
+  );
+
+  if (!result.ok) {
+    return { error: result.error };
+  }
+
+  revalidatePath("/dashboard");
+
+  return {
+    success: "Reserva reprogramada correctamente.",
   };
 }

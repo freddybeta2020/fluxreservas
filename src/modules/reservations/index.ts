@@ -5,23 +5,39 @@
 export const RESERVATIONS_MODULE = "reservations" as const;
 
 export {
+  MAX_CANCELLATION_REASON_LENGTH,
   MAX_RESERVATION_NOTES_LENGTH,
   calculateEstimatedPrice,
   normalizeGuestPhone,
+  parseOptionalPrice,
+  validateCancelReservationInput,
+  validateConfirmReservationInput,
   validatePendingReservationInput,
+  validateRescheduleReservationInput,
+  type CancelReservationInput,
+  type ConfirmReservationInput,
   type CreatePendingReservationInput,
   type PendingReservationValidationResult,
+  type RescheduleReservationInput,
   type ValidatedPendingReservationInput,
 } from "./validation";
 
 export {
+  cancelReservation,
+  confirmReservation,
   createPendingReservation,
+  rescheduleConfirmedReservation,
+  type CancelReservationResult,
   type CreatePendingReservationResult,
+  type ReservationMutationResult,
   type ReservationRecord,
   type ReservationStatus,
 } from "./service";
 
 export {
+  cancelReservationAction,
+  confirmReservationAction,
   createPendingReservationAction,
+  rescheduleConfirmedReservationAction,
   type ReservationActionState,
 } from "./actions";

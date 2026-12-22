@@ -48,7 +48,8 @@ de la aplicación.
 - [x] Entrega Técnica 2: Autenticación con Supabase Auth SSR (`/login`, `/registro`, `/recuperar-contrasena`, `/auth/callback`), creación atómica de organización en `/onboarding`, `0002_user_memberships_fn.sql` (`get_user_organizations`), `/dashboard` protegido y pruebas unitarias (`20/20`).
 - [x] Entrega Técnica 3: Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` + validación de *magic bytes* JPEG/PNG/WebP), organización única por propietario (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria` (fusionada a `main` en `ab99a1d`).
 - [ ] Entrega Técnica 4 — Bloque 2 (Completado en rama `feat/entrega-4-availability-reservations`): Bloqueos manuales de disponibilidad (`createManualBlock`, `releaseManualBlock`, `createManualBlockAction`, `releaseManualBlockAction`) con `FOR UPDATE`, `EXCLUDE USING GiST` (`23P01`), RLS, auditoría y pruebas de concurrencia.
-- [ ] Entrega Técnica 4 — Bloque 3A (Completado en rama `feat/entrega-4-availability-reservations`): Creación de reservas manuales en estado `pending` (`createPendingReservation`, `createPendingReservationAction`) sin inserción en `UNIT_OCCUPANCY`, recálculo de `estimatedPrice` en servidor, validación de capacidad/fechas/zona horaria, `FOR UPDATE` sobre unidad, auditoría `reservation.created` sin PII y pruebas unitarias/integración. Pendientes Bloques 3B+ (confirmación atómica, cancelación, calendario visual).
+- [ ] Entrega Técnica 4 — Bloque 3A (Completado en rama `feat/entrega-4-availability-reservations`): Creación de reservas manuales en estado `pending` (`createPendingReservation`, `createPendingReservationAction`) sin inserción en `UNIT_OCCUPANCY`, recálculo de `estimatedPrice` en servidor, validación de capacidad/fechas/zona horaria, `FOR UPDATE` sobre unidad, auditoría `reservation.created` sin PII y pruebas unitarias/integración.
+- [ ] Entrega Técnica 4 — Bloque 3B (Completado en rama `feat/entrega-4-availability-reservations`): Ciclo de vida de reservas (`confirmReservation`, `cancelReservation`, `rescheduleConfirmedReservation` y Server Actions protegidas) con orden consistente de bloqueos (`units` -> `reservations` -> `unit_occupancy`), `FOR UPDATE` en `archiveUnit`, manejo atómico de `EXCLUDE USING GiST` (`23P01`) con rollback transaccional, auditoría sin PII y pruebas de concurrencia. Pendiente Bloque 4+ (calendario visual y UI de reservas).
 
 ---
 
@@ -89,7 +90,7 @@ Prioridad media:
 | Organizaciones  | Implementado base/onboarding (Entrega 2) |
 | Alojamientos    | Implementado (Entrega 3) |
 | Unidades        | Implementado (Entrega 3) |
-| Reservas        | En progreso (Bloque 3A: creación `pending`) |
+| Reservas        | En progreso (Bloques 3A y 3B: dominio completo; UI pendiente) |
 | Calendario      | En progreso (Disponibilidad + Bloqueos manuales Bloques 1-2) |
 | Sitios públicos | No iniciado |
 | Administración  | No iniciado |
@@ -100,10 +101,10 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 6 archivos de pruebas, 37 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 3/3).
+Ejecutadas (`npm run test:unit`): 6 archivos de pruebas, 38 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 4/4).
 
 Pruebas de integración:
-Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 6 archivos, 23/23 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5 cubriendo bloqueos consecutivos, `23P01`, concurrencia simultánea y liberación; `pending-reservations.test.ts`: 3/3 cubriendo creación `pending`, recálculo de precio en servidor, capacidad, aislamiento multi-tenant, auditoría sin PII y múltiples pendientes simultáneas sin bloqueo de disponibilidad).
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 7 archivos, 30/30 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5 cubriendo bloqueos consecutivos, `23P01`, concurrencia simultánea y liberación; `pending-reservations.test.ts`: 3/3 cubriendo creación `pending`, recálculo de precio en servidor, capacidad, aislamiento multi-tenant, auditoría sin PII y múltiples pendientes simultáneas; `reservations-lifecycle.test.ts`: 7/7 cubriendo confirmación, confirmación duplicada, conflicto contra bloqueo manual y consecutivas, confirmaciones simultáneas, cancelación `pending`/`confirmed` y liberación de fechas, reprogramación válida y rollback ante conflicto, aislamiento multi-tenant y carrera `archiveUnit` vs `confirmReservation`).
 
 Pruebas end-to-end:
 Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 18.7s (`desktop-chromium` y `mobile-chromium`).
@@ -160,13 +161,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 4 - Bloque 3A (Creación de Reservas Manuales Pendientes) en rama `feat/entrega-4-availability-reservations`.
+Entrega Técnica 4 - Bloque 3B (Confirmaciones, Cancelaciones y Reprogramación) en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Implementados `createPendingReservation`, `createPendingReservationAction` y validaciones (`validation.ts`, `service.ts`, `actions.ts`) con estado exclusivo `pending`, sin bloqueo de fechas en `UNIT_OCCUPANCY`, recálculo de `estimatedPrice` en servidor, validación de capacidad/fechas/zona horaria, `FOR UPDATE` sobre unidad, RLS (`withTenantContext`) y auditoría `reservation.created` sin PII en `audit_logs`.
+Implementados `confirmReservation`, `cancelReservation`, `rescheduleConfirmedReservation`, Server Actions protegidas (`requireActiveOwnerOrganization`) y bloqueo `FOR UPDATE` en `archiveUnit` con orden consistente (`units` -> `reservations` -> `unit_occupancy`), protección `EXCLUDE USING GiST` (`23P01`) con rollback atómico, recálculo de `estimatedPrice` en servidor y auditoría sin PII en `audit_logs`.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (37/37) y `npm run test:integration` (23/23 contra Supabase PostgreSQL real).
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (38/38) y `npm run test:integration` (30/30 contra Supabase PostgreSQL real).
 
 ---
 

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   calculateEstimatedPrice,
   normalizeGuestPhone,
+  validateCancelReservationInput,
+  validateConfirmReservationInput,
   validatePendingReservationInput,
+  validateRescheduleReservationInput,
 } from "@/modules/reservations";
 
 describe("Validaciones de reservas manuales pendientes (Bloque 3A)", () => {
@@ -158,6 +161,80 @@ describe("Validaciones de reservas manuales pendientes (Bloque 3A)", () => {
           children: 0,
           checkIn: "2026-05-10",
           checkOut: "2026-05-12",
+          now,
+        },
+      "America/Bogota"
+    ).valid
+  ).toBe(false);
+  });
+
+  it("valida entradas de confirmación, cancelación y reprogramación (Bloque 3B)", () => {
+    expect(
+      validateConfirmReservationInput({
+        reservationId: "invalido",
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateConfirmReservationInput({
+        reservationId: validUnitId,
+        agreedPrice: "-50",
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateConfirmReservationInput({
+        reservationId: validUnitId,
+        agreedPrice: "350000",
+        notes: "  Confirmada por WhatsApp  ",
+      })
+    ).toEqual({
+      valid: true,
+      reservationId: validUnitId,
+      hasAgreedPrice: true,
+      agreedPrice: "350000.00",
+      hasNotes: true,
+      notes: "Confirmada por WhatsApp",
+    });
+
+    expect(
+      validateCancelReservationInput({
+        reservationId: validUnitId,
+        reason: "  Solicitud del huésped  ",
+      })
+    ).toEqual({
+      valid: true,
+      reservationId: validUnitId,
+      reason: "Solicitud del huésped",
+    });
+
+    expect(
+      validateRescheduleReservationInput(
+        {
+          reservationId: validUnitId,
+          checkIn: "2026-05-12",
+          checkOut: "2026-05-15",
+          now,
+        },
+        "America/Bogota"
+      )
+    ).toEqual({
+      valid: true,
+      reservationId: validUnitId,
+      checkIn: "2026-05-12",
+      checkOut: "2026-05-15",
+      nights: 3,
+      hasAgreedPrice: false,
+      agreedPrice: null,
+    });
+
+    // Rechaza reprogramación con fechas pasadas o salida <= entrada
+    expect(
+      validateRescheduleReservationInput(
+        {
+          reservationId: validUnitId,
+          checkIn: "2026-05-08",
+          checkOut: "2026-05-10",
           now,
         },
         "America/Bogota"

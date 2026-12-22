@@ -67,7 +67,7 @@ function parseStrictNonNegativeInt(
   return num;
 }
 
-function parseOptionalPrice(
+export function parseOptionalPrice(
   raw: number | string | null | undefined
 ): { valid: true; value: string | null } | { valid: false } {
   if (raw === null || raw === undefined || raw === "") {
@@ -214,5 +214,162 @@ export function validatePendingReservationInput(
       agreedPrice: agreedResult.value,
       notes: rawNotes.length > 0 ? rawNotes : null,
     },
+  };
+}
+
+export interface ConfirmReservationInput {
+  reservationId: string;
+  agreedPrice?: number | string | null;
+  notes?: string | null;
+  allowPastDates?: boolean;
+  now?: Date;
+}
+
+export interface CancelReservationInput {
+  reservationId: string;
+  reason?: string | null;
+}
+
+export interface RescheduleReservationInput {
+  reservationId: string;
+  checkIn: string;
+  checkOut: string;
+  agreedPrice?: number | string | null;
+  allowPastDates?: boolean;
+  now?: Date;
+}
+
+export const MAX_CANCELLATION_REASON_LENGTH = 500;
+
+export function validateConfirmReservationInput(input: ConfirmReservationInput):
+  | {
+      valid: true;
+      reservationId: string;
+      hasAgreedPrice: boolean;
+      agreedPrice: string | null;
+      hasNotes: boolean;
+      notes: string | null;
+    }
+  | { valid: false; error: string } {
+  const reservationId =
+    typeof input.reservationId === "string" ? input.reservationId.trim() : "";
+  if (!isValidUuid(reservationId)) {
+    return { valid: false, error: "Identificador de reserva inválido." };
+  }
+
+  const hasAgreedPrice = input.agreedPrice !== undefined;
+  let agreedPrice: string | null = null;
+  if (hasAgreedPrice) {
+    const agreedResult = parseOptionalPrice(input.agreedPrice);
+    if (!agreedResult.valid) {
+      return {
+        valid: false,
+        error: "El precio acordado debe ser un valor numérico mayor o igual a 0.",
+      };
+    }
+    agreedPrice = agreedResult.value;
+  }
+
+  const hasNotes = input.notes !== undefined;
+  let notes: string | null = null;
+  if (hasNotes) {
+    const rawNotes = typeof input.notes === "string" ? input.notes.trim() : "";
+    if (rawNotes.length > MAX_RESERVATION_NOTES_LENGTH) {
+      return {
+        valid: false,
+        error: `Las notas no pueden superar ${MAX_RESERVATION_NOTES_LENGTH} caracteres.`,
+      };
+    }
+    notes = rawNotes.length > 0 ? rawNotes : null;
+  }
+
+  return {
+    valid: true,
+    reservationId,
+    hasAgreedPrice,
+    agreedPrice,
+    hasNotes,
+    notes,
+  };
+}
+
+export function validateCancelReservationInput(input: CancelReservationInput):
+  | { valid: true; reservationId: string; reason: string | null }
+  | { valid: false; error: string } {
+  const reservationId =
+    typeof input.reservationId === "string" ? input.reservationId.trim() : "";
+  if (!isValidUuid(reservationId)) {
+    return { valid: false, error: "Identificador de reserva inválido." };
+  }
+
+  const rawReason = typeof input.reason === "string" ? input.reason.trim() : "";
+  if (rawReason.length > MAX_CANCELLATION_REASON_LENGTH) {
+    return {
+      valid: false,
+      error: `El motivo de cancelación no puede superar ${MAX_CANCELLATION_REASON_LENGTH} caracteres.`,
+    };
+  }
+
+  return {
+    valid: true,
+    reservationId,
+    reason: rawReason.length > 0 ? rawReason : null,
+  };
+}
+
+export function validateRescheduleReservationInput(
+  input: RescheduleReservationInput,
+  timezone = "America/Bogota"
+):
+  | {
+      valid: true;
+      reservationId: string;
+      checkIn: string;
+      checkOut: string;
+      nights: number;
+      hasAgreedPrice: boolean;
+      agreedPrice: string | null;
+    }
+  | { valid: false; error: string } {
+  const reservationId =
+    typeof input.reservationId === "string" ? input.reservationId.trim() : "";
+  if (!isValidUuid(reservationId)) {
+    return { valid: false, error: "Identificador de reserva inválido." };
+  }
+
+  const dateValidation = validateStayDateRange({
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    timezone,
+    allowSameDayBooking: true,
+    allowPastDates: input.allowPastDates,
+    now: input.now,
+  });
+
+  if (!dateValidation.valid) {
+    return { valid: false, error: dateValidation.error };
+  }
+
+  const hasAgreedPrice = input.agreedPrice !== undefined;
+  let agreedPrice: string | null = null;
+  if (hasAgreedPrice) {
+    const agreedResult = parseOptionalPrice(input.agreedPrice);
+    if (!agreedResult.valid) {
+      return {
+        valid: false,
+        error: "El precio acordado debe ser un valor numérico mayor o igual a 0.",
+      };
+    }
+    agreedPrice = agreedResult.value;
+  }
+
+  return {
+    valid: true,
+    reservationId,
+    checkIn: dateValidation.checkIn,
+    checkOut: dateValidation.checkOut,
+    nights: dateValidation.nights,
+    hasAgreedPrice,
+    agreedPrice,
   };
 }
