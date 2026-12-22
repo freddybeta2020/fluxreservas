@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { recordAuditEvent } from "@/modules/audit";
 import {
   isValidIsoDate,
   toUtcDayNumber,
@@ -6,11 +7,17 @@ import {
 } from "@/shared/dates";
 import {
   assertValidUuid,
+  isValidUuid,
   properties,
   unitOccupancy,
   units,
   withTenantContext,
 } from "@/shared/db";
+import {
+  isPostgresExclusionViolation,
+  validateManualBlockInput,
+  type ManualBlockInput,
+} from "./validation";
 
 export interface OccupiedDateRange {
   startDate: string;
@@ -24,6 +31,40 @@ export interface ActiveOccupancyWindow {
   startDate: string;
   endDate: string;
 }
+
+export interface ManualBlockRecord {
+  id: string;
+  organizationId: string;
+  unitId: string;
+  occupancyType: "manual_block";
+  status: "active" | "released";
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+  createdAt: Date;
+  releasedAt: Date | null;
+}
+
+export type CreateManualBlockResult =
+  | {
+      ok: true;
+      block: ManualBlockRecord;
+      nights: number;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+export type ReleaseManualBlockResult =
+  | {
+      ok: true;
+      occupancyId: string;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
 
 export interface CheckUnitAvailabilityInput {
   unitId: string;
@@ -226,6 +267,239 @@ export async function listUnitActiveOccupancies(
         occupancyType:
           row.occupancyType === "manual_block" ? "manual_block" : "reservation",
       })),
+    };
+  });
+}
+
+/**
+ * Crea un bloqueo manual administrativo en `unit_occupancy` sobre `[startDate, endDate)`
+ * con bloqueo de fila `FOR UPDATE` sobre `units`, prevención atómica `EXCLUDE USING GiST` (23P01)
+ * y registro de auditoría en `audit_logs`.
+ */
+export async function createManualBlock(
+  organizationId: string,
+  actorUserId: string,
+  input: ManualBlockInput
+): Promise<CreateManualBlockResult> {
+  if (!isValidUuid(organizationId)) {
+    return { ok: false, error: "Identificador de organización inválido." };
+  }
+  if (!isValidUuid(actorUserId)) {
+    return { ok: false, error: "Identificador de usuario inválido." };
+  }
+  if (typeof input.unitId !== "string" || !isValidUuid(input.unitId)) {
+    return { ok: false, error: "Identificador de unidad inválido." };
+  }
+
+  const validOrgId = organizationId.trim();
+  const validActorId = actorUserId.trim();
+  const validUnitId = input.unitId.trim();
+
+  try {
+    return await withTenantContext(validOrgId, async (tx) => {
+      const unitLockResult = await tx.execute(sql`
+        SELECT u.id, u.status, p.timezone
+        FROM units u
+        INNER JOIN properties p
+          ON p.id = u.property_id
+         AND p.organization_id = u.organization_id
+        WHERE u.id = ${validUnitId}::uuid
+          AND u.organization_id = ${validOrgId}::uuid
+          AND u.deleted_at IS NULL
+          AND p.deleted_at IS NULL
+        FOR UPDATE OF u
+      `);
+
+      const unitRows = unitLockResult as unknown as Array<{
+        id: string;
+        status: string;
+        timezone: string;
+      }>;
+      const unitRow = unitRows[0];
+
+      if (!unitRow) {
+        return {
+          ok: false,
+          error: "La unidad no existe o no pertenece a tu organización.",
+        };
+      }
+
+      if (unitRow.status !== "active") {
+        return {
+          ok: false,
+          error: "Solo se pueden crear bloqueos en unidades activas.",
+        };
+      }
+
+      const validation = validateManualBlockInput(input, unitRow.timezone);
+      if (!validation.valid) {
+        return {
+          ok: false,
+          error: validation.error,
+        };
+      }
+
+      const data = validation.data;
+
+      const [inserted] = await tx
+        .insert(unitOccupancy)
+        .values({
+          organizationId: validOrgId,
+          unitId: data.unitId,
+          reservationId: null,
+          occupancyType: "manual_block",
+          status: "active",
+          startDate: data.startDate,
+          endDate: data.endDate,
+          reason: data.reason,
+          createdByUserId: validActorId,
+        })
+        .returning({
+          id: unitOccupancy.id,
+          organizationId: unitOccupancy.organizationId,
+          unitId: unitOccupancy.unitId,
+          startDate: unitOccupancy.startDate,
+          endDate: unitOccupancy.endDate,
+          reason: unitOccupancy.reason,
+          createdAt: unitOccupancy.createdAt,
+          releasedAt: unitOccupancy.releasedAt,
+        });
+
+      if (!inserted) {
+        throw new Error("Failed to insert manual block.");
+      }
+
+      await recordAuditEvent(tx, {
+        organizationId: validOrgId,
+        actorUserId: validActorId,
+        action: "occupancy.manual_block_created",
+        entityType: "unit_occupancy",
+        entityId: inserted.id,
+        metadata: {
+          unitId: data.unitId,
+          startDate: data.startDate,
+          endDate: data.endDate,
+          nights: data.nights,
+        },
+      });
+
+      return {
+        ok: true,
+        nights: data.nights,
+        block: {
+          ...inserted,
+          occupancyType: "manual_block",
+          status: "active",
+        },
+      };
+    });
+  } catch (error) {
+    if (isPostgresExclusionViolation(error)) {
+      return {
+        ok: false,
+        error:
+          "Las fechas seleccionadas se solapan con una reserva confirmada o un bloqueo existente.",
+      };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Libera atómicamente un bloqueo manual activo (`status = 'released'`) dentro de `withTenantContext`
+ * y registra `occupancy.manual_block_released` en `audit_logs`.
+ */
+export async function releaseManualBlock(
+  organizationId: string,
+  actorUserId: string,
+  occupancyId: string
+): Promise<ReleaseManualBlockResult> {
+  if (!isValidUuid(organizationId)) {
+    return { ok: false, error: "Identificador de organización inválido." };
+  }
+  if (!isValidUuid(actorUserId)) {
+    return { ok: false, error: "Identificador de usuario inválido." };
+  }
+  if (!isValidUuid(occupancyId)) {
+    return { ok: false, error: "Identificador de bloqueo inválido." };
+  }
+
+  const validOrgId = organizationId.trim();
+  const validActorId = actorUserId.trim();
+  const validOccupancyId = occupancyId.trim();
+
+  return withTenantContext(validOrgId, async (tx) => {
+    const lockResult = await tx.execute(sql`
+      SELECT id, unit_id, occupancy_type, status, start_date, end_date
+      FROM unit_occupancy
+      WHERE id = ${validOccupancyId}::uuid
+        AND organization_id = ${validOrgId}::uuid
+      FOR UPDATE
+    `);
+
+    const rows = lockResult as unknown as Array<{
+      id: string;
+      unit_id: string;
+      occupancy_type: string;
+      status: string;
+      start_date: string;
+      end_date: string;
+    }>;
+    const row = rows[0];
+
+    if (!row) {
+      return {
+        ok: false,
+        error: "El bloqueo no existe o no pertenece a tu organización.",
+      };
+    }
+
+    if (row.occupancy_type !== "manual_block") {
+      return {
+        ok: false,
+        error:
+          "No se puede liberar una ocupación de reserva desde esta operación.",
+      };
+    }
+
+    if (row.status !== "active") {
+      return {
+        ok: false,
+        error: "Este bloqueo ya fue liberado anteriormente.",
+      };
+    }
+
+    const now = new Date();
+    await tx
+      .update(unitOccupancy)
+      .set({
+        status: "released",
+        releasedAt: now,
+      })
+      .where(
+        and(
+          eq(unitOccupancy.id, validOccupancyId),
+          eq(unitOccupancy.organizationId, validOrgId),
+          eq(unitOccupancy.status, "active")
+        )
+      );
+
+    await recordAuditEvent(tx, {
+      organizationId: validOrgId,
+      actorUserId: validActorId,
+      action: "occupancy.manual_block_released",
+      entityType: "unit_occupancy",
+      entityId: validOccupancyId,
+      metadata: {
+        unitId: row.unit_id,
+        startDate: row.start_date,
+        endDate: row.end_date,
+      },
+    });
+
+    return {
+      ok: true,
+      occupancyId: validOccupancyId,
     };
   });
 }

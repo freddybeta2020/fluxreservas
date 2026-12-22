@@ -110,7 +110,7 @@ en el entorno de desarrollo.
 
 # FASE 5. DESARROLLO DEL MVP
 
-Estado: En progreso (Entrega Técnica 4 - Bloque 1 implementado)
+Estado: En progreso (Entrega Técnica 4 - Bloques 1 y 2 implementados)
 
 ## Módulo 1. Usuarios
 
@@ -136,7 +136,7 @@ Estado: En progreso (Entrega Técnica 4 - Bloque 1 implementado)
 ## Módulo 4. Reservas
 
 - [ ] Calendario con intervalos `[check_in, check_out)`.
-- [ ] Bloqueo manual en `UNIT_OCCUPANCY`.
+- [x] Bloqueo manual en `UNIT_OCCUPANCY`.
 - [ ] Registro y confirmación manual de reservas en panel.
 - [ ] Validación de disponibilidad y capacidad.
 - [ ] Prevención de reservas incompatibles (`EXCLUDE USING GiST`).

@@ -1,16 +1,35 @@
 /**
  * Módulo de Disponibilidad.
- * Responsabilidad: cálculo sobre UNIT_OCCUPANCY con intervalos [check_in, check_out) (DEC-013).
+ * Responsabilidad: cálculo sobre UNIT_OCCUPANCY con intervalos [check_in, check_out) y bloqueos manuales (DEC-013).
  */
 export const AVAILABILITY_MODULE = "availability" as const;
 
 export {
+  MAX_MANUAL_BLOCK_REASON_LENGTH,
+  isPostgresExclusionViolation,
+  validateManualBlockInput,
+  type ManualBlockInput,
+  type ManualBlockValidationResult,
+} from "./validation";
+
+export {
   checkUnitAvailability,
+  createManualBlock,
   listUnitActiveOccupancies,
+  releaseManualBlock,
   type ActiveOccupancyWindow,
   type CheckUnitAvailabilityInput,
   type CheckUnitAvailabilityResult,
+  type CreateManualBlockResult,
   type ListUnitOccupanciesInput,
   type ListUnitOccupanciesResult,
+  type ManualBlockRecord,
   type OccupiedDateRange,
+  type ReleaseManualBlockResult,
 } from "./service";
+
+export {
+  createManualBlockAction,
+  releaseManualBlockAction,
+  type AvailabilityActionState,
+} from "./actions";

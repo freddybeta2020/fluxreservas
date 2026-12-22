@@ -62,3 +62,8 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Creación de `src/shared/dates/index.ts` (validación estricta `YYYY-MM-DD`, cálculo de noches, intervalos semiabiertos `[check_in, check_out)`, zona horaria IANA y validación de `allowSameDayBooking`).
 - Implementación de `src/modules/availability/service.ts` (`checkUnitAvailability` y `listUnitActiveOccupancies` sobre `unit_occupancy` con `status = 'active'` y `withTenantContext`).
 - Pruebas unitarias (`tests/unit/availability-dates.test.ts`: 33/33 totales) e integración contra Supabase (`tests/integration/availability-query.test.ts`: 15/15 totales).
+
+### Entrega Técnica 4 — Bloque 2: Bloqueos Manuales de Disponibilidad (En progreso)
+- Creación de `src/modules/availability/validation.ts` (`validateManualBlockInput`, `isPostgresExclusionViolation` para `23P01`) y `src/modules/availability/actions.ts` (`createManualBlockAction`, `releaseManualBlockAction` con `requireActiveOwnerOrganization`).
+- Implementación en `src/modules/availability/service.ts` de `createManualBlock` (`FOR UPDATE OF u`, rechazo de unidades inactivas/ajenas, prevención atómica `EXCLUDE USING GiST`) y `releaseManualBlock` (liberación atómica con `status = 'released'` y auditoría en `audit_logs`).
+- Pruebas unitarias (`34/34`) e integración contra Supabase (`tests/integration/manual-blocks.test.ts`: `20/20` totales, incluyendo concurrencia simultánea).

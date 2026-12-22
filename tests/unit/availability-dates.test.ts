@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  isPostgresExclusionViolation,
+  validateManualBlockInput,
+} from "@/modules/availability";
+import {
   calculateNights,
   doHalfOpenRangesOverlap,
   getTodayInTimezone,
@@ -130,5 +134,62 @@ describe("Utilidades de fechas e intervalos [check_in, check_out) (DEC-013 / DEC
       nights: 2,
       today: "2026-05-09",
     });
+  });
+
+  it("valida entrada de bloqueos manuales y detección de error PostgreSQL 23P01", () => {
+    const unitId = "550e8400-e29b-41d4-a716-446655440000";
+    const now = new Date("2026-05-10T02:30:00.000Z"); // hoy en Bogota = 2026-05-09
+
+    const valid = validateManualBlockInput(
+      {
+        unitId,
+        startDate: "2026-05-09",
+        endDate: "2026-05-11",
+        reason: "  Mantenimiento eléctrico  ",
+        now,
+      },
+      "America/Bogota"
+    );
+
+    expect(valid).toEqual({
+      valid: true,
+      data: {
+        unitId,
+        startDate: "2026-05-09",
+        endDate: "2026-05-11",
+        reason: "Mantenimiento eléctrico",
+        nights: 2,
+      },
+    });
+
+    expect(
+      validateManualBlockInput(
+        {
+          unitId: "invalid-uuid",
+          startDate: "2026-05-10",
+          endDate: "2026-05-12",
+          now,
+        },
+        "America/Bogota"
+      ).valid
+    ).toBe(false);
+
+    expect(
+      validateManualBlockInput(
+        {
+          unitId,
+          startDate: "2026-05-08",
+          endDate: "2026-05-10",
+          now,
+        },
+        "America/Bogota"
+      ).valid
+    ).toBe(false);
+
+    expect(isPostgresExclusionViolation({ code: "23P01" })).toBe(true);
+    expect(
+      isPostgresExclusionViolation({ cause: { code: "23P01" } })
+    ).toBe(true);
+    expect(isPostgresExclusionViolation({ code: "23505" })).toBe(false);
   });
 });
