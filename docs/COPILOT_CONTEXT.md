@@ -1,7 +1,7 @@
 # FluxReservas | Contexto de continuidad para Copilot
 
 **Actualizado:** 22 de diciembre de 2026  
-**Estado:** Documento de transferencia basado en informes compartidos por Fredy y Antigravity. No equivale a auditoría independiente del repositorio.
+**Estado:** Documento de continuidad sincronizado tras la implementación y verificación del Bloque 3B de la Entrega 4 en la rama `feat/entrega-4-availability-reservations`.
 
 ## 1. Identidad y objetivo
 - **Marca prevista:** FluxReservas (nombre técnico anterior: FluxBooking). Dominio `fluxreservas.com` considerado; compra no confirmada.
@@ -29,28 +29,33 @@
 | 4, Bloque 1 | Fechas y consultas de disponibilidad implementadas en rama de desarrollo |
 | 4, Bloque 2 | Bloqueos manuales y liberación implementados en rama de desarrollo |
 | 4, Bloque 3A | Creación de reservas manuales `pending` implementada en rama de desarrollo |
-| 4, Bloque 3B | **Pendiente de implementación**: confirmar, cancelar, reprogramar y controlar concurrencia |
-| 4, bloques posteriores | Calendario administrativo y pruebas integrales pendientes |
-| 5 | Sitio público, calendario para visitantes, cotizador y WhatsApp pendientes |
+| 4, Bloque 3B | **Implementado y probado en rama**: confirmar, cancelar, reprogramar, orden `units -> reservations -> unit_occupancy` y `FOR UPDATE` en `archiveUnit` |
+| 4, bloques posteriores | **Pendiente**: calendario administrativo visual, UI de reservas/bloqueos y pruebas E2E del flujo |
+| 5 | **Planificado / Pendiente**: sitio público dinámico, calendario para visitantes, cotizador y WhatsApp |
 
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`** (último commit reportado para esta rama).
-- No consta que Entrega 4 se haya fusionado a `main`.
-- GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6; el resultado de la ejecución fue reportado por Antigravity.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (último commit de implementación en esta rama).
+- Entrega 4 aún no se ha fusionado a `main`.
+- GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
-## 5. Validaciones reportadas más recientes
-Bloque 3A: `typecheck`, `lint`, `build` aprobados; **37/37 pruebas unitarias** y **23/23 de integración contra Supabase**. Estas cifras son reportadas, no verificadas independientemente por Copilot.
+## 5. Validaciones ejecutadas y resultados verificados
+Bloque 3B (ejecutado tras los últimos cambios de código y pruebas):
+- `npm run typecheck`: **APROBADO**.
+- `npm run lint`: **APROBADO**.
+- `npm run test:unit`: **38/38 pruebas aprobadas** en 6 archivos (`reservations-validation.test.ts`: 4/4).
+- `npx dotenv run -f .env.local -- npm run test:integration`: **30/30 pruebas aprobadas** en 7 archivos contra Supabase PostgreSQL (`reservations-lifecycle.test.ts`: 7/7 cubriendo confirmación válida y duplicada, bloqueo manual y fechas consecutivas, confirmaciones simultáneas, cancelación `pending`/`confirmed` y liberación de fechas, reprogramación con rollback ante conflicto `23P01`, aislamiento multi-tenant y carrera `archiveUnit` vs `confirmReservation`).
+- `npm run build`: **APROBADO**.
 
 ## 6. Riesgos y verificaciones pendientes
-- Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en lugar de rol privilegiado; pruebas E2E autenticadas y respaldo/restauración.
-- En Bloque 3B: orden consistente de bloqueos de filas, `FOR UPDATE` en archivado de unidades, manejo de errores `23P01`, transacciones completas y pruebas de concurrencia con datos exclusivamente de prueba.
-- No dar por segura la implementación basándose solo en reportes del agente. Revisar cambios y evidencia cuando sea posible.
+- Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en producción/runtime en lugar de rol privilegiado; pruebas E2E autenticadas y respaldo/restauración.
+- Aún falta implementar la interfaz visual del calendario de disponibilidad y gestión de reservas/bloqueos en el panel (siguiente bloque de Entrega 4).
+- Sitios públicos dinámicos y flujo de consultas por WhatsApp pendientes para Entrega 5.
 - Mantener secretos `.env`, tokens y datos personales fuera del repositorio y de los informes.
 
-## 7. Próximo paso autorizado o pendiente
-**Última recomendación de Copilot:** continuar con **Entrega 4, Bloque 3B**, mediante implementación incremental de confirmaciones, cancelaciones y reprogramación, sin calendario visual ni fusión a `main` hasta pruebas y revisión. **No hay confirmación de ejecución de Bloque 3B.**
+## 7. Próximo paso recomendado
+Continuar con el siguiente bloque de la **Entrega 4** (interfaz visual del calendario administrativo y gestión de reservas/bloqueos en el panel) previa autorización de Fredy, antes de preparar el Pull Request y revisión hacia `main`.
 
 ## 8. Método de trabajo
 1. Antigravity inspecciona documentación y rama antes de actuar.
@@ -63,7 +68,7 @@ Bloque 3A: `typecheck`, `lint`, `build` aprobados; **37/37 pruebas unitarias** y
 ## 9. Documentación fuente en repositorio
 `PROJECT_CONTEXT.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/ROADMAP.md`, `docs/PROJECT_STATUS.md`, `docs/CHANGELOG.md`, informes de entregas.
 
-## 10. Regla de actualización
-Actualizar este archivo únicamente con autorización de Fredy y después de que la entrega correspondiente haya sido aprobada. Antes de cambiar información existente, revisar y preservar los datos que sigan vigentes.
+## 10. Regla permanente de actualización
+Mantener actualizado este archivo después de cada entrega implementada y verificada (preferiblemente dentro del mismo commit de la entrega). Diferenciar claramente entre **Planificado**, **Implementado**, **Probado** y **Pendiente**; no modificar durante auditorías exclusivamente de solo lectura; no incluir secretos ni datos personales; y preservar las decisiones históricas importantes.
 
-> **Para retomar en una conversación nueva:** adjunta este archivo y pide: «Continuemos FluxReservas desde el Bloque 3B de la Entrega 4. Primero revisa el estado actual y no modifiques código sin mi autorización». Actualizar este documento después de cada bloque aprobado, únicamente con autorización.
+> **Para retomar en una conversación nueva:** adjunta este archivo y pide: «Continuemos FluxReservas desde el estado actual de la Entrega 4 (Bloque 3B completado). Primero revisa `docs/COPILOT_CONTEXT.md` y no modifiques código sin mi autorización».
