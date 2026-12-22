@@ -115,7 +115,29 @@ export async function createOrganizationForOwner(
   const startDate = new Date().toISOString().slice(0, 10);
 
   try {
-    const organization = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
+      // Bloquear fila del usuario para serializar solicitudes simultáneas (ALTO-02)
+      await tx.execute(
+        sql`SELECT id FROM users WHERE id = ${validUserId}::uuid FOR UPDATE`
+      );
+
+      const existingOrgsResult = await tx.execute(sql`
+        SELECT organization_id
+        FROM public.get_user_organizations(${validUserId}::uuid)
+        LIMIT 1
+      `);
+      const existingOrgs = existingOrgsResult as unknown as Array<{
+        organization_id: string;
+      }>;
+
+      if (existingOrgs.length > 0) {
+        return {
+          ok: false as const,
+          error:
+            "Ya tienes una organización activa. Durante el MVP solo se permite una organización por propietario.",
+        };
+      }
+
       const [org] = await tx
         .insert(organizations)
         .values({
@@ -172,10 +194,10 @@ export async function createOrganizationForOwner(
         },
       });
 
-      return org;
+      return { ok: true as const, organization: org };
     });
 
-    return { ok: true, organization };
+    return result;
   } catch (error) {
     if (isPostgresUniqueViolation(error)) {
       return {
@@ -245,4 +267,53 @@ export async function requireOrganizationAccess(
   }
 
   return membership;
+}
+
+export type OwnerOrganizationAuthResult =
+  | { ok: true; organization: UserOrganization }
+  | { ok: false; error: string };
+
+/**
+ * Guard centralizado de autorización administrativa (ALTO-03):
+ * Verifica membresía `owner`, organización `active` y suscripción `active` o `trial`.
+ */
+export async function requireActiveOwnerOrganization(
+  userId: string
+): Promise<OwnerOrganizationAuthResult> {
+  const validUserId = assertValidUuid(userId, "userId");
+  const memberships = await getUserOrganizations(validUserId);
+  const organization = memberships[0];
+
+  if (!organization) {
+    return {
+      ok: false,
+      error: "No tienes una organización activa.",
+    };
+  }
+
+  if (organization.memberRole !== "owner") {
+    return {
+      ok: false,
+      error: "Solo el propietario puede realizar esta operación.",
+    };
+  }
+
+  if (organization.organizationStatus !== "active") {
+    return {
+      ok: false,
+      error: "Tu organización está suspendida o inactiva. Contacta a soporte.",
+    };
+  }
+
+  if (
+    organization.subscriptionStatus !== "active" &&
+    organization.subscriptionStatus !== "trial"
+  ) {
+    return {
+      ok: false,
+      error: "Tu suscripción no está activa. Verifica el estado de tu plan.",
+    };
+  }
+
+  return { ok: true, organization };
 }

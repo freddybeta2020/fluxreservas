@@ -13,9 +13,11 @@ export {
 export {
   createOrganizationForOwner,
   getUserOrganizations,
+  requireActiveOwnerOrganization,
   requireOrganizationAccess,
   type CreateOrganizationInput,
   type CreateOrganizationResult,
+  type OwnerOrganizationAuthResult,
   type UserOrganization,
 } from "./service";
 export {

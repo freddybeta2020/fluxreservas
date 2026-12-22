@@ -50,3 +50,10 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Creación atómica de organización (`organizations`, `organization_members`, `subscriptions` plan `emprendedor`, `site_settings`, `audit_logs`) con `set_config` local y validación de `slug` DNS/reservados.
 - Nueva migración `supabase/migrations/0002_user_memberships_fn.sql` (`get_user_organizations` con `SECURITY DEFINER` y `SET search_path = public, pg_temp`).
 - Pruebas unitarias ampliadas (`tests/unit/organizations-slug.test.ts`: 20/20 pruebas aprobadas) y suite E2E `tests/e2e/auth-routes.spec.ts`.
+
+### Entrega Técnica 3 — Alojamientos, Unidades, Fotografías y Auditoría (En revisión)
+- Implementación de `src/modules/audit/` (`recordAuditEvent` en `audit_logs`), `src/modules/properties/` (alojamiento único `DEC-011`, WhatsApp E.164, zona horaria, `allow_same_day_booking` y galería `media`), y `src/modules/units/` (cuota `max_units = 2` serializada con `FOR UPDATE`, regla `base_price > 0` para activar y bloqueo de archivado si hay ocupaciones futuras).
+- Creación de `supabase/migrations/0003_storage_bucket.sql` para el bucket `property-media` (lectura pública, escritura/eliminación exclusiva desde el servidor vía `SUPABASE_SERVICE_ROLE_KEY`).
+- Nuevas vistas en `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria`, más resumen real en `/dashboard`.
+- Pruebas unitarias (`26/26`), integración contra Supabase (`9/9`) y Playwright E2E (`18/18` en puerto aislado `3100`).
+- Correcciones de seguridad P0/P1 de Entrega 3: validación de *magic bytes* (JPEG/PNG/WebP), bloqueo serializado de segunda organización por propietario (`FOR UPDATE`), guard `requireActiveOwnerOrganization` (organización y suscripción activas), visibilidad pública única en MVP, revalidación de `/dashboard/galeria`, retorno estructurado en `deleteMediaAction` y captura segura de UUIDs inválidos (`28/28` unitarias, `12/12` integración contra Supabase, `18/18` E2E, `0` vulnerabilidades en producción).
