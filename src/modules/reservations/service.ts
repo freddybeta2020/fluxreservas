@@ -1,11 +1,16 @@
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lte, lt, sql } from "drizzle-orm";
 import { recordAuditEvent } from "@/modules/audit";
-import { validateStayDateRange } from "@/shared/dates";
+import {
+  calculateNights,
+  isValidIsoDate,
+  validateStayDateRange,
+} from "@/shared/dates";
 import {
   isPostgresExclusionViolation,
   isValidUuid,
   reservations,
   unitOccupancy,
+  units,
   withTenantContext,
   type TenantTransaction,
 } from "@/shared/db";
@@ -952,4 +957,121 @@ export async function rescheduleConfirmedReservation(
     }
     throw error;
   }
+}
+
+export interface ReservationListItem extends ReservationRecord {
+  unitName: string;
+  nights: number;
+}
+
+export interface ListReservationsFilters {
+  status?: ReservationStatus | "all";
+  unitId?: string;
+  date?: string;
+}
+
+/**
+ * Lista las reservas de la organización dentro de `withTenantContext`,
+ * ordenadas para la operación diaria (`pending` primero, luego `confirmed` por `checkIn`,
+ * luego `cancelled`) sin exponer datos de otras organizaciones.
+ */
+export async function listOrganizationReservations(
+  organizationId: string,
+  filters: ListReservationsFilters = {}
+): Promise<ReservationListItem[]> {
+  if (!isValidUuid(organizationId)) {
+    return [];
+  }
+
+  const validOrgId = organizationId.trim();
+  const statusFilter =
+    filters.status && filters.status !== "all" ? filters.status : undefined;
+  const unitFilter =
+    filters.unitId && isValidUuid(filters.unitId)
+      ? filters.unitId.trim()
+      : undefined;
+  const dateFilter =
+    filters.date && isValidIsoDate(filters.date)
+      ? filters.date.trim()
+      : undefined;
+
+  return withTenantContext(validOrgId, async (tx) => {
+    const conditions = [
+      eq(reservations.organizationId, validOrgId),
+    ];
+
+    if (statusFilter) {
+      conditions.push(eq(reservations.status, statusFilter));
+    }
+    if (unitFilter) {
+      conditions.push(eq(reservations.unitId, unitFilter));
+    }
+    if (dateFilter) {
+      conditions.push(lte(reservations.checkIn, dateFilter));
+      conditions.push(gt(reservations.checkOut, dateFilter));
+    }
+
+    const rows = await tx
+      .select({
+        id: reservations.id,
+        organizationId: reservations.organizationId,
+        unitId: reservations.unitId,
+        unitName: units.name,
+        guestName: reservations.guestName,
+        guestEmail: reservations.guestEmail,
+        guestPhone: reservations.guestPhone,
+        adults: reservations.adults,
+        children: reservations.children,
+        checkIn: reservations.checkIn,
+        checkOut: reservations.checkOut,
+        estimatedPrice: reservations.estimatedPrice,
+        agreedPrice: reservations.agreedPrice,
+        currency: reservations.currency,
+        status: reservations.status,
+        notes: reservations.notes,
+        createdAt: reservations.createdAt,
+        updatedAt: reservations.updatedAt,
+      })
+      .from(reservations)
+      .innerJoin(
+        units,
+        and(
+          eq(units.id, reservations.unitId),
+          eq(units.organizationId, reservations.organizationId)
+        )
+      )
+      .where(and(...conditions))
+      .orderBy(
+        sql`CASE ${reservations.status} WHEN 'pending' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END`,
+        asc(reservations.checkIn),
+        desc(reservations.createdAt)
+      );
+
+    return rows.map((row) => ({
+      id: row.id,
+      organizationId: row.organizationId,
+      unitId: row.unitId,
+      unitName: row.unitName,
+      guestName: row.guestName,
+      guestEmail: row.guestEmail,
+      guestPhone: row.guestPhone,
+      adults: Number(row.adults),
+      children: Number(row.children),
+      checkIn: row.checkIn,
+      checkOut: row.checkOut,
+      nights: calculateNights(row.checkIn, row.checkOut),
+      estimatedPrice: row.estimatedPrice,
+      agreedPrice: row.agreedPrice,
+      currency: row.currency,
+      status:
+        row.status === "confirmed"
+          ? "confirmed"
+          : row.status === "cancelled"
+            ? "cancelled"
+            : "pending",
+      notes: row.notes,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    }));
+  });
 }

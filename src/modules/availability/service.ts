@@ -503,3 +503,62 @@ export async function releaseManualBlock(
     };
   });
 }
+
+export interface ActiveManualBlockListItem {
+  id: string;
+  unitId: string;
+  unitName: string;
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+  createdAt: Date;
+}
+
+/**
+ * Lista los bloqueos manuales activos de la organización dentro de `withTenantContext`.
+ */
+export async function listOrganizationActiveManualBlocks(
+  organizationId: string,
+  unitId?: string
+): Promise<ActiveManualBlockListItem[]> {
+  if (!isValidUuid(organizationId)) {
+    return [];
+  }
+
+  const validOrgId = organizationId.trim();
+  const unitFilter =
+    unitId && isValidUuid(unitId) ? unitId.trim() : undefined;
+
+  return withTenantContext(validOrgId, async (tx) => {
+    const conditions = [
+      eq(unitOccupancy.organizationId, validOrgId),
+      eq(unitOccupancy.occupancyType, "manual_block"),
+      eq(unitOccupancy.status, "active"),
+    ];
+
+    if (unitFilter) {
+      conditions.push(eq(unitOccupancy.unitId, unitFilter));
+    }
+
+    return tx
+      .select({
+        id: unitOccupancy.id,
+        unitId: unitOccupancy.unitId,
+        unitName: units.name,
+        startDate: unitOccupancy.startDate,
+        endDate: unitOccupancy.endDate,
+        reason: unitOccupancy.reason,
+        createdAt: unitOccupancy.createdAt,
+      })
+      .from(unitOccupancy)
+      .innerJoin(
+        units,
+        and(
+          eq(units.id, unitOccupancy.unitId),
+          eq(units.organizationId, unitOccupancy.organizationId)
+        )
+      )
+      .where(and(...conditions))
+      .orderBy(asc(unitOccupancy.startDate));
+  });
+}

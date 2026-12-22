@@ -17,6 +17,8 @@ function getStringField(value: FormDataEntryValue | null): string {
 function revalidateAvailabilityPaths(): void {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/unidades");
+  revalidatePath("/dashboard/calendario");
+  revalidatePath("/dashboard/reservas");
 }
 
 /**

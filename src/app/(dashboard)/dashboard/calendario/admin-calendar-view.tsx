@@ -1,7 +1,13 @@
 "use client";
 
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  createManualBlockAction,
+  releaseManualBlockAction,
+  type AvailabilityActionState,
+} from "@/modules/availability/actions";
 import {
   buildMondayFirstMonthGrid,
   buildMonthDays,
@@ -11,7 +17,10 @@ import {
   type CalendarDayOccupancySegment,
   type CalendarMonthInfo,
 } from "@/modules/availability/calendar";
-import type { ActiveOccupancyWindow } from "@/modules/availability/service";
+import type {
+  ActiveManualBlockListItem,
+  ActiveOccupancyWindow,
+} from "@/modules/availability/service";
 
 export interface CalendarUnitSummary {
   id: string;
@@ -29,6 +38,14 @@ interface AdminCalendarViewProps {
   units: readonly CalendarUnitSummary[];
   selectedUnitId: string | null;
   occupanciesByUnit: Record<string, ActiveOccupancyWindow[]>;
+  manualBlocks?: readonly ActiveManualBlockListItem[];
+  canEdit?: boolean;
+}
+
+function addOneIsoDay(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const next = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, (d ?? 1) + 1));
+  return next.toISOString().slice(0, 10);
 }
 
 const WEEKDAY_HEADERS = [
@@ -96,6 +113,8 @@ export function AdminCalendarView({
   units,
   selectedUnitId,
   occupanciesByUnit,
+  manualBlocks = [],
+  canEdit = false,
 }: AdminCalendarViewProps) {
   const router = useRouter();
 
@@ -104,6 +123,47 @@ export function AdminCalendarView({
   const activeOccupancies = selectedUnit
     ? (occupanciesByUnit[selectedUnit.id] ?? [])
     : [];
+
+  // Selección de fecha / rango en el calendario y formulario de bloqueo manual
+  const [selectionStart, setSelectionStart] = useState<string | null>(null);
+  const [selectionEnd, setSelectionEnd] = useState<string | null>(null);
+  const [showBlockForm, setShowBlockForm] = useState<boolean>(false);
+  const [confirmReleaseId, setConfirmReleaseId] = useState<string | null>(null);
+
+  const [blockState, blockAction, isBlocking] = useActionState<
+    AvailabilityActionState,
+    FormData
+  >(async (prevState, formData) => {
+    const next = await createManualBlockAction(prevState, formData);
+    if (next?.success) {
+      setShowBlockForm(false);
+      setSelectionStart(null);
+      setSelectionEnd(null);
+      router.refresh();
+    }
+    return next;
+  }, null);
+
+  const [releaseState, releaseAction, isReleasing] = useActionState<
+    AvailabilityActionState,
+    FormData
+  >(async (prevState, formData) => {
+    const next = await releaseManualBlockAction(prevState, formData);
+    if (next?.success) {
+      setConfirmReleaseId(null);
+      router.refresh();
+    }
+    return next;
+  }, null);
+
+  const handleDaySelect = (dayIso: string) => {
+    if (!selectionStart || !selectionEnd || dayIso <= selectionStart) {
+      setSelectionStart(dayIso);
+      setSelectionEnd(addOneIsoDay(dayIso));
+      return;
+    }
+    setSelectionEnd(dayIso);
+  };
 
   const days = buildMonthDays(monthInfo.year, monthInfo.month, todayIso);
   const gridSlots = buildMondayFirstMonthGrid(
@@ -224,6 +284,28 @@ export function AdminCalendarView({
                 Sig. →
               </Link>
             </nav>
+
+            {canEdit && selectedUnit ? (
+              <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-2">
+                <Link
+                  href={`/dashboard/reservas?new=1&unitId=${selectedUnit.id}${
+                    selectionStart
+                      ? `&checkIn=${selectionStart}&checkOut=${selectionEnd ?? addOneIsoDay(selectionStart)}`
+                      : ""
+                  }`}
+                  className="inline-flex min-h-[34px] items-center justify-center rounded-lg bg-teal-700 px-2.5 py-1.5 text-center text-xs font-semibold text-white transition hover:bg-teal-800 sm:px-3 sm:py-2"
+                >
+                  + Nueva reserva
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setShowBlockForm((prev) => !prev)}
+                  className="inline-flex min-h-[34px] items-center justify-center rounded-lg border border-orange-400 bg-orange-50 px-2.5 py-1.5 text-center text-xs font-semibold text-orange-900 transition hover:bg-orange-100 sm:px-3 sm:py-2"
+                >
+                  {showBlockForm ? "Cerrar bloqueo" : "+ Bloquear fechas"}
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -331,7 +413,173 @@ export function AdminCalendarView({
             Hoy
           </span>
         </div>
+
+        {blockState?.success || releaseState?.success ? (
+          <p
+            role="status"
+            className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
+          >
+            {blockState?.success ?? releaseState?.success}
+          </p>
+        ) : null}
+        {blockState?.error || releaseState?.error ? (
+          <p
+            role="alert"
+            className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+          >
+            {blockState?.error ?? releaseState?.error}
+          </p>
+        ) : null}
+
+        {/* Barra contextual de rango seleccionado */}
+        {canEdit && selectedUnit && selectionStart && selectionEnd ? (
+          <div className="mt-2.5 flex flex-col gap-2 rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2 text-xs text-teal-950 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Rango seleccionado:{" "}
+              <strong>
+                {formatShortDateEs(selectionStart)} →{" "}
+                {formatShortDateEs(selectionEnd)}
+              </strong>{" "}
+              <span className="text-teal-800">
+                (elige otra fecha posterior para ampliar)
+              </span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/dashboard/reservas?new=1&unitId=${selectedUnit.id}&checkIn=${selectionStart}&checkOut=${selectionEnd}`}
+                className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800"
+              >
+                Reservar estas fechas
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowBlockForm(true)}
+                className="rounded-md border border-orange-400 bg-white px-2.5 py-1 text-xs font-semibold text-orange-800 hover:bg-orange-50"
+              >
+                Bloquear estas fechas
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectionStart(null);
+                  setSelectionEnd(null);
+                }}
+                className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+              >
+                Limpiar
+              </button>
+            </div>
+          </div>
+        ) : null}
       </section>
+
+      {/* Formulario de bloqueo manual (+ Bloquear fechas) */}
+      {canEdit && showBlockForm && selectedUnit ? (
+        <section
+          aria-label="Formulario de bloqueo manual de fechas"
+          className="rounded-xl border border-orange-200 bg-white p-4 shadow-xs sm:rounded-2xl sm:p-5"
+        >
+          <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+            Bloquear fechas manualmente
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Impide nuevas reservas confirmadas en el intervalo [fecha inicial,
+            fecha final).
+          </p>
+          <form action={blockAction} className="mt-3 space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <div>
+                <label
+                  htmlFor="block-unit"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Unidad *
+                </label>
+                <select
+                  id="block-unit"
+                  name="unitId"
+                  defaultValue={selectedUnit.id}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 sm:text-sm"
+                >
+                  {units
+                    .filter((u) => u.status === "active")
+                    .map((unit) => (
+                      <option key={unit.id} value={unit.id}>
+                        {unit.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="block-start"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Fecha inicial *
+                </label>
+                <input
+                  id="block-start"
+                  name="startDate"
+                  type="date"
+                  required
+                  min={todayIso}
+                  defaultValue={selectionStart ?? todayIso}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-900 sm:text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="block-end"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Fecha final *
+                </label>
+                <input
+                  id="block-end"
+                  name="endDate"
+                  type="date"
+                  required
+                  min={selectionStart ?? todayIso}
+                  defaultValue={selectionEnd ?? addOneIsoDay(todayIso)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-900 sm:text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="block-reason"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Motivo (opcional)
+                </label>
+                <input
+                  id="block-reason"
+                  name="reason"
+                  type="text"
+                  maxLength={200}
+                  placeholder="Ej. Mantenimiento"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-900 sm:text-sm"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBlockForm(false)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isBlocking}
+                className="rounded-lg bg-orange-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+              >
+                {isBlocking ? "Bloqueando..." : "Crear bloqueo manual"}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
 
       {!selectedUnit ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-10">
@@ -394,19 +642,31 @@ export function AdminCalendarView({
                   activeOccupancies
                 );
 
+                const isSelectedDay = Boolean(
+                  selectionStart &&
+                    selectionEnd &&
+                    day.date >= selectionStart &&
+                    day.date < selectionEnd
+                );
+
                 return (
-                  <div
+                  <button
                     key={day.date}
+                    type="button"
+                    onClick={() => handleDaySelect(day.date)}
+                    aria-pressed={isSelectedDay}
                     aria-label={`${selectedUnit.name} · ${cellState.ariaLabel}`}
-                    className={`relative flex min-h-[54px] min-w-0 flex-col justify-between border-b border-r border-slate-200 p-0.5 sm:min-h-[72px] sm:p-1.5 lg:min-h-[80px] ${
-                      day.isToday
-                        ? "bg-teal-50/40 ring-2 ring-inset ring-teal-600"
-                        : day.isWeekend
-                          ? "bg-slate-50/40"
-                          : "bg-white"
+                    className={`relative flex min-h-[54px] min-w-0 flex-col justify-between border-b border-r border-slate-200 p-0.5 text-left transition hover:bg-teal-50/30 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:min-h-[72px] sm:p-1.5 lg:min-h-[80px] ${
+                      isSelectedDay
+                        ? "bg-teal-50/80 ring-2 ring-inset ring-teal-700"
+                        : day.isToday
+                          ? "bg-teal-50/40 ring-2 ring-inset ring-teal-600"
+                          : day.isWeekend
+                            ? "bg-slate-50/40"
+                            : "bg-white"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-0.5">
+                    <span className="flex w-full items-center justify-between gap-0.5">
                       <span
                         className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold sm:h-6 sm:w-6 sm:text-xs ${
                           day.isToday
@@ -421,28 +681,96 @@ export function AdminCalendarView({
                           Hoy
                         </span>
                       ) : null}
-                    </div>
+                    </span>
 
                     {/* Barras de reservas confirmadas (verdes) y bloqueos manuales (naranjas) */}
-                    <div className="mt-0.5 flex min-w-0 flex-col gap-0.5 sm:mt-1">
+                    <span className="mt-0.5 flex w-full min-w-0 flex-col gap-0.5 sm:mt-1">
                       {segments.map((seg) => (
-                        <div
+                        <span
                           key={`${day.date}-${seg.occupancyId}-${seg.role}`}
                           title={`${seg.label}: ${formatShortDateEs(seg.startDate)} → ${formatShortDateEs(seg.endDate)}`}
-                          className={`truncate px-0.5 py-0.5 text-[9px] font-semibold leading-tight sm:px-1.5 sm:text-[11px] ${getSegmentClasses(seg)}`}
+                          className={`block truncate px-0.5 py-0.5 text-[9px] font-semibold leading-tight sm:px-1.5 sm:text-[11px] ${getSegmentClasses(seg)}`}
                         >
                           <span className="hidden sm:inline">{seg.label}</span>
                           <span className="sm:hidden">
                             {getSegmentShortMobileLabel(seg)}
                           </span>
-                        </div>
+                        </span>
                       ))}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 );
               })}
             </div>
           </section>
+
+          {/* Bloqueos manuales activos de la unidad con opción de liberar */}
+          {manualBlocks.length > 0 ? (
+            <section
+              aria-label={`Bloqueos manuales activos de ${selectedUnit.name}`}
+              className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:rounded-2xl sm:p-5"
+            >
+              <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+                Bloqueos manuales activos · {selectedUnit.name}
+              </h2>
+              <ul className="mt-3 space-y-2 text-xs sm:text-sm">
+                {manualBlocks.map((block) => (
+                  <li
+                    key={block.id}
+                    className="flex flex-col gap-2 rounded-lg border border-orange-200 bg-orange-50/50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <span className="font-semibold text-slate-900">
+                        {formatShortDateEs(block.startDate)} →{" "}
+                        {formatShortDateEs(block.endDate)}
+                      </span>
+                      {block.reason ? (
+                        <span className="ml-2 text-xs text-slate-600">
+                          · {block.reason}
+                        </span>
+                      ) : null}
+                    </div>
+                    {canEdit ? (
+                      confirmReleaseId === block.id ? (
+                        <form
+                          action={releaseAction}
+                          className="flex flex-wrap items-center gap-1.5"
+                        >
+                          <input
+                            type="hidden"
+                            name="occupancyId"
+                            value={block.id}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setConfirmReleaseId(null)}
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={isReleasing}
+                            className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                          >
+                            {isReleasing ? "Liberando..." : "Confirmar liberación"}
+                          </button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmReleaseId(block.id)}
+                          className="self-start rounded-md border border-orange-300 bg-white px-2.5 py-1 text-xs font-semibold text-orange-800 hover:bg-orange-100 sm:self-auto"
+                        >
+                          Liberar bloqueo
+                        </button>
+                      )
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           {/* Resumen cronológico en móvil para lectura rápida sin ambigüedad */}
           <section

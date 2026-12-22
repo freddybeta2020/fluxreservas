@@ -19,6 +19,12 @@ function getStringField(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : "";
 }
 
+function revalidateReservationPaths(): void {
+  revalidateReservationPaths();
+  revalidatePath("/dashboard/reservas");
+  revalidatePath("/dashboard/calendario");
+}
+
 /**
  * Server Action protegida para registrar una reserva manual en estado `pending`.
  * Ignora cualquier `organizationId` o `estimatedPrice` enviado desde el navegador.
@@ -55,7 +61,7 @@ export async function createPendingReservationAction(
     return { error: result.error };
   }
 
-  revalidatePath("/dashboard");
+  revalidateReservationPaths();
 
   return {
     success: "Reserva registrada en estado pendiente correctamente.",
@@ -93,7 +99,7 @@ export async function confirmReservationAction(
     return { error: result.error };
   }
 
-  revalidatePath("/dashboard");
+  revalidateReservationPaths();
 
   return {
     success: "Reserva confirmada correctamente.",
@@ -127,7 +133,7 @@ export async function cancelReservationAction(
     return { error: result.error };
   }
 
-  revalidatePath("/dashboard");
+  revalidateReservationPaths();
 
   return {
     success: "Reserva cancelada correctamente.",
@@ -165,7 +171,7 @@ export async function rescheduleConfirmedReservationAction(
     return { error: result.error };
   }
 
-  revalidatePath("/dashboard");
+  revalidateReservationPaths();
 
   return {
     success: "Reserva reprogramada correctamente.",

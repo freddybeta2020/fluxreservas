@@ -90,3 +90,9 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Ajuste UX/UI compacto en `/dashboard/calendario`: reducción de altura de casillas (~35% en escritorio a `80px`, `72px` en tableta, `56px` en móvil), tarjetas de métricas y espaciado vertical manteniendo las 7 columnas Lun-Dom, selector de unidad, colores y representación `[check_in, check_out)`.
 - Corrección responsive Mobile-First en `/dashboard/calendario`: selector de unidad al 100% en móvil (`w-full min-w-0`), barra de navegación de 3 columnas compactas, métricas en tira de 4 columnas, leyenda condensada y verificación visual en 320, 375, 390, 768, 1024 y 1440 px sin desbordamiento horizontal.
 - Pruebas unitarias (`tests/unit/calendar-view.test.ts`: `42/42` totales), integración (`30/30`) y E2E (`22/22` en escritorio y móvil, `17.7s`).
+
+### Entrega Técnica 4 - Bloque 5B: Gestión Administrativa de Reservas y Bloqueos (en rama `feat/entrega-4-availability-reservations`)
+- Implementada ruta protegida `/dashboard/reservas` (`src/app/(dashboard)/dashboard/reservas/page.tsx`, `reservations-manager.tsx`) y enlace en `DashboardNav`.
+- Añadidas consultas multi-tenant `listOrganizationReservations` (`src/modules/reservations/service.ts`) y `listOrganizationActiveManualBlocks` (`src/modules/availability/service.ts`) dentro de `withTenantContext`.
+- Integrada selección interactiva de fechas/rangos y gestión de bloqueos manuales (`+ Bloquear fechas` y liberación con confirmación) en `/dashboard/calendario`, reutilizando `createPendingReservationAction`, `confirmReservationAction`, `cancelReservationAction`, `rescheduleConfirmedReservationAction`, `createManualBlockAction` y `releaseManualBlockAction`.
+- Pruebas unitarias (`tests/unit/reservations-manager.test.ts`: `44/44` totales), integración (`tests/integration/reservations-queries.test.ts`: `32/32` totales), E2E (`24/24`) e inspección visual en `320-1440 px`.

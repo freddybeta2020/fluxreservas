@@ -15,8 +15,10 @@ export {
 export {
   checkUnitAvailability,
   createManualBlock,
+  listOrganizationActiveManualBlocks,
   listUnitActiveOccupancies,
   releaseManualBlock,
+  type ActiveManualBlockListItem,
   type ActiveOccupancyWindow,
   type CheckUnitAvailabilityInput,
   type CheckUnitAvailabilityResult,

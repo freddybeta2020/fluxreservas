@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAuthenticatedUser } from "@/modules/auth";
 import {
+  listOrganizationActiveManualBlocks,
   listUnitActiveOccupancies,
   parseCalendarMonthParam,
   type ActiveOccupancyWindow,
@@ -55,27 +56,39 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const defaultUnit = units.find((u) => u.status === "active") ?? units[0];
   const selectedUnitId = matchedUnit?.id ?? defaultUnit?.id ?? null;
 
-  const occupanciesByUnit: Record<string, ActiveOccupancyWindow[]> = {};
+  const [occupanciesByUnit, manualBlocks] = await Promise.all([
+    (async () => {
+      const map: Record<string, ActiveOccupancyWindow[]> = {};
+      if (property && units.length > 0) {
+        const occupancyResults = await Promise.all(
+          units.map(async (unit) => {
+            const res = await listUnitActiveOccupancies(org.organizationId, {
+              unitId: unit.id,
+              rangeStart: monthInfo.rangeStart,
+              rangeEnd: monthInfo.rangeEnd,
+            });
+            return {
+              unitId: unit.id,
+              occupancies: res.ok ? res.occupancies : [],
+            };
+          })
+        );
+        for (const entry of occupancyResults) {
+          map[entry.unitId] = entry.occupancies;
+        }
+      }
+      return map;
+    })(),
+    property && selectedUnitId
+      ? listOrganizationActiveManualBlocks(org.organizationId, selectedUnitId)
+      : Promise.resolve([]),
+  ]);
 
-  if (property && units.length > 0) {
-    const occupancyResults = await Promise.all(
-      units.map(async (unit) => {
-        const res = await listUnitActiveOccupancies(org.organizationId, {
-          unitId: unit.id,
-          rangeStart: monthInfo.rangeStart,
-          rangeEnd: monthInfo.rangeEnd,
-        });
-        return {
-          unitId: unit.id,
-          occupancies: res.ok ? res.occupancies : [],
-        };
-      })
-    );
-
-    for (const entry of occupancyResults) {
-      occupanciesByUnit[entry.unitId] = entry.occupancies;
-    }
-  }
+  const canEdit =
+    org.organizationStatus === "active" &&
+    org.memberRole === "owner" &&
+    (org.subscriptionStatus === "active" ||
+      org.subscriptionStatus === "trial");
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -118,6 +131,8 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
             }))}
             selectedUnitId={selectedUnitId}
             occupanciesByUnit={occupanciesByUnit}
+            manualBlocks={manualBlocks}
+            canEdit={canEdit}
           />
         )}
       </main>

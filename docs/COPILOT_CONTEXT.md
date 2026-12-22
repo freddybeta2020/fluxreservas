@@ -1,7 +1,7 @@
 # FluxReservas | Contexto de continuidad para Copilot
 
 **Actualizado:** 22 de diciembre de 2026  
-**Estado:** Documento de continuidad sincronizado tras la implementación y verificación del Bloque 5A de la Entrega 4 en la rama `feat/entrega-4-availability-reservations`.
+**Estado:** Documento de continuidad sincronizado tras completar el Bloque 5B de la Entrega 4 en la rama `feat/entrega-4-availability-reservations`.
 
 ## 1. Identidad y objetivo
 - **Marca prevista:** FluxReservas (nombre técnico anterior: FluxBooking). Dominio `fluxreservas.com` considerado; compra no confirmada.
@@ -31,33 +31,33 @@
 | 4, Bloque 3A | Creación de reservas manuales `pending` implementada en rama de desarrollo |
 | 4, Bloque 3B | **Implementado y probado en rama**: confirmar, cancelar, reprogramar, orden `units -> reservations -> unit_occupancy` y `FOR UPDATE` en `archiveUnit` |
 | 4, Bloque 5A | **Implementado, rediseñado y probado en rama**: calendario mensual estilo Google Calendar `/dashboard/calendario` (Lun-Dom, selector de unidad, barras verdes/naranjas, `[check_in, check_out)`) |
-| 4, Bloque 5B | **Pendiente**: formularios de reservas y bloqueos manuales en panel y pruebas E2E autenticadas |
+| 4, Bloque 5B | **Implementado y probado en rama**: gestión administrativa `/dashboard/reservas`, integración con `/dashboard/calendario` y bloqueos manuales |
 | 5 | **Planificado / Pendiente**: sitio público dinámico, calendario para visitantes, cotizador y WhatsApp |
 
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (documentación `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, ajuste compacto **`d1e635b`** y corrección responsive Mobile-First en commit actual sobre esta rama.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B en commit actual sobre esta rama.
 - Entrega 4 aún no se ha fusionado a `main`.
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
 ## 5. Validaciones ejecutadas y resultados verificados
-Bloque 5A (ejecutado tras los últimos cambios de código y pruebas):
+Bloque 5B (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run typecheck`: **APROBADO**.
 - `npm run lint`: **APROBADO**.
-- `npm run test:unit`: **42/42 pruebas aprobadas** en 7 archivos (`calendar-view.test.ts`: 4/4).
-- `npx dotenv run -f .env.local -- npm run test:integration`: **30/30 pruebas aprobadas** en 7 archivos contra Supabase PostgreSQL.
+- `npm run test:unit`: **44/44 pruebas aprobadas** en 8 archivos (`reservations-manager.test.ts`: 2/2).
+- `npx dotenv run -f .env.local -- npm run test:integration`: **32/32 pruebas aprobadas** en 8 archivos contra Supabase PostgreSQL (`reservations-queries.test.ts`: 2/2).
 - `npm run build`: **APROBADO**.
-- `npm run test:e2e`: **22/22 pruebas aprobadas** en escritorio y móvil (`17.7s`), más inspección visual de `AdminCalendarView` compilado en `320, 375, 390, 768, 1024 y 1440 px` con `pageOverflow=false` y `selectOverflow=false`.
+- `npm run test:e2e`: **24/24 pruebas aprobadas** en escritorio y móvil (`20.4s`), más inspección visual de `ReservationsManager` y `AdminCalendarView` en `320, 375, 390, 768, 1024 y 1440 px` con `overflow=false`.
 
 ## 6. Riesgos y verificaciones pendientes
-- Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en producción/runtime en lugar de rol privilegiado; pruebas E2E autenticadas y respaldo/restauración.
-- Aún falta implementar la UI operativa de gestión de reservas y bloqueos manuales en el panel (Bloque 5B de Entrega 4) y capturar verificación visual autenticada en navegador.
-- Sitios públicos dinámicos y flujo de consultas por WhatsApp pendientes para Entrega 5.
+- Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en producción/runtime en lugar de rol privilegiado; pruebas E2E autenticadas con sesión real de Supabase y respaldo/restauración.
+- Entrega 4 pendiente de Pull Request, revisión y merge hacia `main`.
+- Sitios públicos dinámicos, cotizador estimado y flujo de consultas por WhatsApp pendientes para Entrega 5.
 - Mantener secretos `.env`, tokens y datos personales fuera del repositorio y de los informes.
 
 ## 7. Próximo paso recomendado
-Continuar con **Entrega 4, Bloque 5B** (gestión visual de reservas y bloqueos manuales en el panel) previa autorización de Fredy, antes de preparar el Pull Request y revisión hacia `main`.
+Revisar y aprobar la Pull Request de la **Entrega 4** (`feat/entrega-4-availability-reservations` -> `main`) antes de iniciar la **Entrega 5** (sitios públicos y WhatsApp).
 
 ## 8. Método de trabajo
 1. Antigravity inspecciona documentación y rama antes de actuar.

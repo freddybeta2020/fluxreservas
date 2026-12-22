@@ -26,6 +26,7 @@ async function assertNoHorizontalOverflow(page: Page) {
 
 const PROTECTED_DASHBOARD_ROUTES = [
   "/dashboard/calendario",
+  "/dashboard/reservas",
   "/dashboard/alojamiento",
   "/dashboard/unidades",
   "/dashboard/galeria",
