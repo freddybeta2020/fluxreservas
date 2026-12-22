@@ -1,0 +1,58 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAuthenticatedUser } from "@/modules/auth";
+import { requireActiveOwnerOrganization } from "@/modules/organizations";
+import { createPendingReservation } from "./service";
+
+export type ReservationActionState = {
+  error?: string;
+  success?: string;
+} | null;
+
+function getStringField(value: FormDataEntryValue | null): string {
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * Server Action protegida para registrar una reserva manual en estado `pending`.
+ * Ignora cualquier `organizationId` o `estimatedPrice` enviado desde el navegador.
+ */
+export async function createPendingReservationAction(
+  _prevState: ReservationActionState,
+  formData: FormData
+): Promise<ReservationActionState> {
+  const user = await requireAuthenticatedUser();
+  const ownership = await requireActiveOwnerOrganization(user.id);
+
+  if (!ownership.ok) {
+    return { error: ownership.error };
+  }
+
+  const result = await createPendingReservation(
+    ownership.organization.organizationId,
+    user.id,
+    {
+      unitId: getStringField(formData.get("unitId")),
+      guestName: getStringField(formData.get("guestName")),
+      guestPhone: getStringField(formData.get("guestPhone")),
+      guestEmail: getStringField(formData.get("guestEmail")),
+      adults: getStringField(formData.get("adults")),
+      children: getStringField(formData.get("children")) || "0",
+      checkIn: getStringField(formData.get("checkIn")),
+      checkOut: getStringField(formData.get("checkOut")),
+      agreedPrice: getStringField(formData.get("agreedPrice")),
+      notes: getStringField(formData.get("notes")),
+    }
+  );
+
+  if (!result.ok) {
+    return { error: result.error };
+  }
+
+  revalidatePath("/dashboard");
+
+  return {
+    success: "Reserva registrada en estado pendiente correctamente.",
+  };
+}
