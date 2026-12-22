@@ -127,6 +127,11 @@ export function ReservationsManager({
   );
   const [draftAdults, setDraftAdults] = useState<number>(2);
   const [draftChildren, setDraftChildren] = useState<number>(0);
+  const [draftGuestName, setDraftGuestName] = useState<string>("");
+  const [draftGuestPhone, setDraftGuestPhone] = useState<string>("");
+  const [draftGuestEmail, setDraftGuestEmail] = useState<string>("");
+  const [draftAgreedPrice, setDraftAgreedPrice] = useState<string>("");
+  const [draftNotes, setDraftNotes] = useState<string>("");
 
   // Panel activo por fila (detalles / confirmar / reprogramar / cancelar)
   const [activePanel, setActivePanel] = useState<ActiveRowPanel>(null);
@@ -139,6 +144,11 @@ export function ReservationsManager({
     const next = await createPendingReservationAction(prevState, formData);
     if (next?.success) {
       setShowCreateForm(false);
+      setDraftGuestName("");
+      setDraftGuestPhone("");
+      setDraftGuestEmail("");
+      setDraftAgreedPrice("");
+      setDraftNotes("");
       router.refresh();
     }
     return next;
@@ -380,6 +390,8 @@ export function ReservationsManager({
                   required
                   minLength={2}
                   maxLength={150}
+                  value={draftGuestName}
+                  onChange={(e) => setDraftGuestName(e.target.value)}
                   placeholder="Ej. María González"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                 />
@@ -397,6 +409,8 @@ export function ReservationsManager({
                   name="guestPhone"
                   type="tel"
                   required
+                  value={draftGuestPhone}
+                  onChange={(e) => setDraftGuestPhone(e.target.value)}
                   placeholder="Ej. 573101234567"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                 />
@@ -413,6 +427,8 @@ export function ReservationsManager({
                   id="new-res-email"
                   name="guestEmail"
                   type="email"
+                  value={draftGuestEmail}
+                  onChange={(e) => setDraftGuestEmail(e.target.value)}
                   placeholder="huesped@correo.com"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                 />
@@ -511,6 +527,8 @@ export function ReservationsManager({
                   type="number"
                   min={0}
                   step="1000"
+                  value={draftAgreedPrice}
+                  onChange={(e) => setDraftAgreedPrice(e.target.value)}
                   placeholder="Dejar vacío para usar estimado"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                 />
@@ -529,6 +547,8 @@ export function ReservationsManager({
                 name="notes"
                 rows={2}
                 maxLength={2000}
+                value={draftNotes}
+                onChange={(e) => setDraftNotes(e.target.value)}
                 placeholder="Hora estimada de llegada o acuerdos..."
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
               />

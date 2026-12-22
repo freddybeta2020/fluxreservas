@@ -20,7 +20,7 @@ function getStringField(value: FormDataEntryValue | null): string {
 }
 
 function revalidateReservationPaths(): void {
-  revalidateReservationPaths();
+  revalidatePath("/dashboard");
   revalidatePath("/dashboard/reservas");
   revalidatePath("/dashboard/calendario");
 }
