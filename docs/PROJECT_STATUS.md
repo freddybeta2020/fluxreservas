@@ -50,7 +50,7 @@ de la aplicación.
 - [ ] Entrega Técnica 4 — Bloque 2 (Completado en rama `feat/entrega-4-availability-reservations`): Bloqueos manuales de disponibilidad (`createManualBlock`, `releaseManualBlock`, `createManualBlockAction`, `releaseManualBlockAction`) con `FOR UPDATE`, `EXCLUDE USING GiST` (`23P01`), RLS, auditoría y pruebas de concurrencia.
 - [ ] Entrega Técnica 4 — Bloque 3A (Completado en rama `feat/entrega-4-availability-reservations`): Creación de reservas manuales en estado `pending` (`createPendingReservation`, `createPendingReservationAction`) sin inserción en `UNIT_OCCUPANCY`, recálculo de `estimatedPrice` en servidor, validación de capacidad/fechas/zona horaria, `FOR UPDATE` sobre unidad, auditoría `reservation.created` sin PII y pruebas unitarias/integración.
 - [ ] Entrega Técnica 4 — Bloque 3B (Completado en rama `feat/entrega-4-availability-reservations`): Ciclo de vida de reservas (`confirmReservation`, `cancelReservation`, `rescheduleConfirmedReservation` y Server Actions protegidas) con orden consistente de bloqueos (`units` -> `reservations` -> `unit_occupancy`), `FOR UPDATE` en `archiveUnit`, manejo atómico de `EXCLUDE USING GiST` (`23P01`) con rollback transaccional, auditoría sin PII y pruebas de concurrencia.
-- [ ] Entrega Técnica 4 — Bloque 5A (Completado y rediseñado en rama `feat/entrega-4-availability-reservations`): Calendario administrativo visual estilo Google Calendar en `/dashboard/calendario` (`AdminCalendarView`, 7 columnas Lunes a Domingo, casillas amplias, selector de unidad, barras verdes para reservas confirmadas, barras naranjas para bloqueos manuales, día actual destacado, navegación por meses y representación clara de `[check_in, check_out)` con entrada/salida el mismo día). Pendiente Bloque 5B (formularios de reservas y bloqueos manuales en panel).
+- [ ] Entrega Técnica 4 — Bloque 5A (Completado, rediseñado y optimizado responsive en rama `feat/entrega-4-availability-reservations`): Calendario administrativo visual estilo Google Calendar en `/dashboard/calendario` (`AdminCalendarView`, 7 columnas Lunes a Domingo, Mobile-First sin desbordamiento desde 320px, selector de unidad al 100% en móvil, barra compacta de navegación/métricas/leyenda, barras verdes y naranjas con entrada/salida el mismo día `[check_in, check_out)`). Pendiente Bloque 5B (formularios de reservas y bloqueos manuales en panel).
 
 ---
 
@@ -165,13 +165,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 4 - Rediseño UX/UI del Calendario Administrativo (Opción A estilo Google Calendar, Bloque 5A) en rama `feat/entrega-4-availability-reservations`.
+Entrega Técnica 4 - Corrección Responsive Mobile-First del Calendario Administrativo (Bloque 5A) en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Rediseñado `/dashboard/calendario` (`AdminCalendarView`, `page.tsx`, `src/modules/availability/calendar.ts`) con grilla mensual tradicional de 7 columnas (Lunes a Domingo), casillas amplias y legibles, selector de unidad, barras verdes para reservas confirmadas, barras naranjas para bloqueos manuales, día actual destacado, navegación por meses y representación clara de `[check_in, check_out)` con entrada/salida el mismo día en escritorio, tableta y móvil.
+Optimizado `/dashboard/calendario` (`AdminCalendarView` y `page.tsx`) con enfoque Mobile-First: selector de unidad al 100% en móvil (`w-full min-w-0`), navegación mensual en grilla de 3 columnas compactas, métricas en tira de 4 columnas, leyenda condensada, reducción de altura vertical de encabezado y casillas legibles verificadas visualmente en 320, 375, 390, 768, 1024 y 1440 px sin desbordamiento horizontal.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (42/42), `npm run test:integration` (30/30) y `npm run test:e2e` (22/22).
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (42/42), `npm run test:e2e` (22/22) e inspección visual de capturas en 6 resoluciones (320px a 1440px).
 
 ---
 

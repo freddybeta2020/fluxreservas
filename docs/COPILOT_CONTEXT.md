@@ -37,7 +37,7 @@
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (documentación `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`** y ajuste compacto en commit actual sobre esta rama.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (documentación `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, ajuste compacto **`d1e635b`** y corrección responsive Mobile-First en commit actual sobre esta rama.
 - Entrega 4 aún no se ha fusionado a `main`.
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
@@ -48,7 +48,7 @@ Bloque 5A (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run test:unit`: **42/42 pruebas aprobadas** en 7 archivos (`calendar-view.test.ts`: 4/4).
 - `npx dotenv run -f .env.local -- npm run test:integration`: **30/30 pruebas aprobadas** en 7 archivos contra Supabase PostgreSQL.
 - `npm run build`: **APROBADO**.
-- `npm run test:e2e`: **22/22 pruebas aprobadas** en escritorio y móvil (`17.9s`), incluyendo redirección protegida de `/dashboard/calendario` sin sesión.
+- `npm run test:e2e`: **22/22 pruebas aprobadas** en escritorio y móvil (`17.7s`), más inspección visual de `AdminCalendarView` compilado en `320, 375, 390, 768, 1024 y 1440 px` con `pageOverflow=false` y `selectOverflow=false`.
 
 ## 6. Riesgos y verificaciones pendientes
 - Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en producción/runtime en lugar de rol privilegiado; pruebas E2E autenticadas y respaldo/restauración.
