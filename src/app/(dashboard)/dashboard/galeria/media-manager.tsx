@@ -41,7 +41,11 @@ function MediaCard({
 
     startTransition(async () => {
       try {
-        await deleteMediaAction(formData);
+        const result = await deleteMediaAction(formData);
+        if (result?.error) {
+          onDeleteError(result.error);
+          return;
+        }
         router.refresh();
       } catch (error) {
         onDeleteError(

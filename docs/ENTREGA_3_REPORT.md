@@ -15,9 +15,13 @@ Se implementó la **Entrega Técnica 3** de **FluxReservas** mediante el equipo 
 
 ---
 
-## 2. Hallazgo de Seguridad Detectado y Corregido
+## 2. Hallazgos de Seguridad Detectados y Corregidos
 
-Durante la auditoría independiente, `qa-security-auditor` detectó que `supabase/migrations/0003_storage_bucket.sql` otorgaba inicialmente políticas `INSERT`/`UPDATE`/`DELETE` al rol `authenticated` sin validar prefijo de organización en el path. Se endureció inmediatamente eliminando esas políticas permisivas y restringiendo toda escritura/eliminación de Storage exclusivamente al servidor mediante `SUPABASE_SERVICE_ROLE_KEY`.
+1. **Storage RLS (corregido en `0003_storage_bucket.sql`):** Se eliminaron políticas permisivas para `authenticated` dejando escritura/eliminación exclusivamente vía servidor (`SUPABASE_SERVICE_ROLE_KEY`).
+2. **ALTO-01 (corregido en `media.ts`):** Validación de *magic bytes* reales (JPEG, PNG, WebP) mediante `detectImageMimeFromBytes` y `validateMediaBuffer` antes de subir a Storage.
+3. **ALTO-02 (corregido en `organizations/service.ts`):** Bloqueo de múltiples organizaciones por usuario en MVP serializado con `SELECT ... FOR UPDATE` sobre `users`.
+4. **ALTO-03 (corregido en `organizations/service.ts`, `properties/actions.ts`, `units/actions.ts`):** Guard centralizado `requireActiveOwnerOrganization` que exige rol `owner`, organización `active` y suscripción `active` o `trial`.
+5. **MEDIO-01 / MEDIO-02 / BAJO-02 (corregidos en `media.ts`, `properties/actions.ts`, `units/actions.ts`, `media-manager.tsx`):** Visibilidad `"public"` forzada en MVP, revalidación de `/dashboard/galeria`, retorno estructurado en `deleteMediaAction` y captura segura de UUIDs inválidos con `isValidUuid`.
 
 ---
 
@@ -28,9 +32,10 @@ Durante la auditoría independiente, `qa-security-auditor` detectó que `supabas
 | **TypeScript** | `npm run typecheck` | **Aprobado** (código `0`) |
 | **ESLint** | `npm run lint` | **Aprobado** (código `0`) |
 | **Build producción** | `npm run build` | **Aprobado** (código `0`) |
-| **Pruebas unitarias** | `npm run test:unit` | **Aprobado** (`4` archivos, `26/26` pruebas aprobadas) |
-| **Pruebas integración (Supabase)** | `npx dotenv run -f .env.local -- npm run test:integration` | **Aprobado** (`2` archivos, `9/9` pruebas aprobadas) |
-| **Pruebas E2E Playwright** | `npm run test:e2e` (puerto aislado `3100`) | **Aprobado** (`18/18` pruebas aprobadas en `17.1s`) |
+| **Pruebas unitarias** | `npm run test:unit` | **Aprobado** (`4` archivos, `28/28` pruebas aprobadas) |
+| **Pruebas integración (Supabase)** | `npx dotenv run -f .env.local -- npm run test:integration` | **Aprobado** (`3` archivos, `12/12` pruebas aprobadas) |
+| **Pruebas E2E Playwright** | `npm run test:e2e` (puerto aislado `3100`) | **Aprobado** (`18/18` pruebas aprobadas en `18.7s`) |
+| **Auditoría producción** | `npm audit --omit=dev` | **Aprobado** (`0 vulnerabilities`) |
 | **Escaneo de secretos** | `git grep` en archivos rastreados | **0 secretos detectados** |
 
 ---

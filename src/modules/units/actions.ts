@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAuthenticatedUser } from "@/modules/auth";
-import { getUserOrganizations, type UserOrganization } from "@/modules/organizations";
+import { requireActiveOwnerOrganization } from "@/modules/organizations";
 import { getOrganizationProperty } from "@/modules/properties";
+import { isValidUuid } from "@/shared/db";
 import { archiveUnit, createUnit, updateUnit } from "./service";
 
 export type UnitActionState = {
@@ -15,36 +16,11 @@ function getStringField(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : "";
 }
 
-async function resolveOwnerOrganization(
-  userId: string
-): Promise<
-  | { ok: true; organization: UserOrganization }
-  | { ok: false; error: string }
-> {
-  const organizations = await getUserOrganizations(userId);
-  const organization = organizations[0];
-
-  if (!organization) {
-    return {
-      ok: false,
-      error: "No tienes una organización activa.",
-    };
-  }
-
-  if (organization.memberRole !== "owner") {
-    return {
-      ok: false,
-      error: "Solo el propietario puede gestionar las unidades.",
-    };
-  }
-
-  return { ok: true, organization };
-}
-
 function revalidateUnitPaths(): void {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/unidades");
   revalidatePath("/dashboard/alojamiento");
+  revalidatePath("/dashboard/galeria");
 }
 
 /**
@@ -55,30 +31,25 @@ export async function createUnitAction(
   formData: FormData
 ): Promise<UnitActionState> {
   const user = await requireAuthenticatedUser();
-  const ownership = await resolveOwnerOrganization(user.id);
+  const ownership = await requireActiveOwnerOrganization(user.id);
 
   if (!ownership.ok) {
     return { error: ownership.error };
   }
 
   const org = ownership.organization;
-  let propertyId = getStringField(formData.get("propertyId")).trim();
-
-  if (!propertyId) {
-    const property = await getOrganizationProperty(org.organizationId);
-    if (!property) {
-      return {
-        error: "Primero debes configurar tu alojamiento antes de crear unidades.",
-      };
-    }
-    propertyId = property.id;
+  const property = await getOrganizationProperty(org.organizationId);
+  if (!property) {
+    return {
+      error: "Primero debes configurar tu alojamiento antes de crear unidades.",
+    };
   }
 
   const maxUnits = org.maxUnits ?? 1;
   const result = await createUnit(
     org.organizationId,
     user.id,
-    propertyId,
+    property.id,
     maxUnits,
     {
       name: getStringField(formData.get("name")),
@@ -106,15 +77,15 @@ export async function updateUnitAction(
   formData: FormData
 ): Promise<UnitActionState> {
   const user = await requireAuthenticatedUser();
-  const ownership = await resolveOwnerOrganization(user.id);
+  const ownership = await requireActiveOwnerOrganization(user.id);
 
   if (!ownership.ok) {
     return { error: ownership.error };
   }
 
   const unitId = getStringField(formData.get("unitId")).trim();
-  if (!unitId) {
-    return { error: "Identificador de unidad requerido." };
+  if (!unitId || !isValidUuid(unitId)) {
+    return { error: "Identificador de unidad inválido." };
   }
 
   const result = await updateUnit(
@@ -147,15 +118,15 @@ export async function archiveUnitAction(
   formData: FormData
 ): Promise<UnitActionState> {
   const user = await requireAuthenticatedUser();
-  const ownership = await resolveOwnerOrganization(user.id);
+  const ownership = await requireActiveOwnerOrganization(user.id);
 
   if (!ownership.ok) {
     return { error: ownership.error };
   }
 
   const unitId = getStringField(formData.get("unitId")).trim();
-  if (!unitId) {
-    return { error: "Identificador de unidad requerido." };
+  if (!unitId || !isValidUuid(unitId)) {
+    return { error: "Identificador de unidad inválido." };
   }
 
   const result = await archiveUnit(

@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAuthenticatedUser } from "@/modules/auth";
-import { getUserOrganizations, type UserOrganization } from "@/modules/organizations";
+import { requireActiveOwnerOrganization } from "@/modules/organizations";
+import { isValidUuid } from "@/shared/db";
 import {
   deletePropertyMedia,
   uploadPropertyMedia,
@@ -29,36 +30,11 @@ function getBooleanField(value: FormDataEntryValue | null): boolean {
   return normalized === "true" || normalized === "on" || normalized === "1";
 }
 
-async function resolveOwnerOrganization(
-  userId: string
-): Promise<
-  | { ok: true; organization: UserOrganization }
-  | { ok: false; error: string }
-> {
-  const organizations = await getUserOrganizations(userId);
-  const organization = organizations[0];
-
-  if (!organization) {
-    return {
-      ok: false,
-      error: "No tienes una organización activa.",
-    };
-  }
-
-  if (organization.memberRole !== "owner") {
-    return {
-      ok: false,
-      error: "Solo el propietario puede modificar la configuración del alojamiento.",
-    };
-  }
-
-  return { ok: true, organization };
-}
-
 function revalidatePropertyPaths(): void {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/alojamiento");
   revalidatePath("/dashboard/unidades");
+  revalidatePath("/dashboard/galeria");
 }
 
 /**
@@ -69,7 +45,7 @@ export async function savePropertyAction(
   formData: FormData
 ): Promise<PropertyActionState> {
   const user = await requireAuthenticatedUser();
-  const ownership = await resolveOwnerOrganization(user.id);
+  const ownership = await requireActiveOwnerOrganization(user.id);
 
   if (!ownership.ok) {
     return { error: ownership.error };
@@ -110,7 +86,7 @@ export async function uploadMediaAction(
   formData: FormData
 ): Promise<PropertyActionState> {
   const user = await requireAuthenticatedUser();
-  const ownership = await resolveOwnerOrganization(user.id);
+  const ownership = await requireActiveOwnerOrganization(user.id);
 
   if (!ownership.ok) {
     return { error: ownership.error };
@@ -121,35 +97,31 @@ export async function uploadMediaAction(
     return { error: "Selecciona una imagen válida para subir." };
   }
 
-  let propertyId = getStringField(formData.get("propertyId")).trim();
-  if (!propertyId) {
-    const property = await getOrganizationProperty(
-      ownership.organization.organizationId
-    );
-    if (!property) {
-      return {
-        error: "Primero debes guardar los datos básicos del alojamiento.",
-      };
-    }
-    propertyId = property.id;
+  const property = await getOrganizationProperty(
+    ownership.organization.organizationId
+  );
+  if (!property) {
+    return {
+      error: "Primero debes guardar los datos básicos del alojamiento.",
+    };
   }
 
-  const unitId = getStringField(formData.get("unitId")).trim() || null;
+  const rawUnitId = getStringField(formData.get("unitId")).trim();
+  if (rawUnitId && !isValidUuid(rawUnitId)) {
+    return { error: "El identificador de la unidad no es válido." };
+  }
+
   const altText = getStringField(formData.get("altText")).trim() || null;
-  const visibility =
-    getStringField(formData.get("visibility")).trim() === "private"
-      ? "private"
-      : "public";
 
   const result = await uploadPropertyMedia(
     ownership.organization.organizationId,
     user.id,
     {
-      propertyId,
-      unitId,
+      propertyId: property.id,
+      unitId: rawUnitId || null,
       file: fileEntry,
       altText,
-      visibility,
+      visibility: "public",
     }
   );
 
@@ -164,18 +136,21 @@ export async function uploadMediaAction(
 
 /**
  * Server Action para eliminar (soft-delete) una fotografía del alojamiento.
+ * Retorna estado controlado en lugar de lanzar excepciones crudas.
  */
-export async function deleteMediaAction(formData: FormData): Promise<void> {
+export async function deleteMediaAction(
+  formData: FormData
+): Promise<PropertyActionState> {
   const user = await requireAuthenticatedUser();
-  const ownership = await resolveOwnerOrganization(user.id);
+  const ownership = await requireActiveOwnerOrganization(user.id);
 
   if (!ownership.ok) {
-    throw new Error(ownership.error);
+    return { error: ownership.error };
   }
 
   const mediaId = getStringField(formData.get("mediaId")).trim();
-  if (!mediaId) {
-    throw new Error("Identificador de fotografía requerido.");
+  if (!mediaId || !isValidUuid(mediaId)) {
+    return { error: "Identificador de fotografía inválido." };
   }
 
   const result = await deletePropertyMedia(
@@ -185,8 +160,10 @@ export async function deleteMediaAction(formData: FormData): Promise<void> {
   );
 
   if (!result.ok) {
-    throw new Error(result.error);
+    return { error: result.error };
   }
 
   revalidatePropertyPaths();
+
+  return { success: "Fotografía eliminada correctamente." };
 }

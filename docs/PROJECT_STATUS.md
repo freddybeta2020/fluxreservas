@@ -46,7 +46,7 @@ de la aplicación.
 - [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
 - [x] Entrega Técnica 1: Migración SQL `0001_init.sql` aplicada en Supabase, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y pruebas unitarias (`11/11`) e integración RLS/GiST (`6/6`) verificadas contra PostgreSQL real.
 - [x] Entrega Técnica 2: Autenticación con Supabase Auth SSR (`/login`, `/registro`, `/recuperar-contrasena`, `/auth/callback`), creación atómica de organización en `/onboarding`, `0002_user_memberships_fn.sql` (`get_user_organizations`), `/dashboard` protegido y pruebas unitarias (`20/20`).
-- [x] Entrega Técnica 3 (En revisión): Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` con escritura exclusiva vía servidor), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria`, pruebas unitarias (`26/26`), integración (`9/9` contra Supabase) y E2E (`18/18`).
+- [x] Entrega Técnica 3 (Correcciones P0/P1 aplicadas): Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` + validación de *magic bytes* JPEG/PNG/WebP), organización única por propietario (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria`, pruebas unitarias (`28/28`), integración (`12/12` contra Supabase) y E2E (`18/18`).
 
 ---
 
@@ -98,16 +98,16 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 4 archivos de pruebas, 26 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 6/6).
+Ejecutadas (`npm run test:unit`): 4 archivos de pruebas, 28 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8 incluyendo magic bytes y `isValidUuid`).
 
 Pruebas de integración:
-Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 2 archivos, 9/9 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3).
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 3 archivos, 12/12 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3 cubriendo concurrencia de organización única, estado suspendido y acceso cruzado).
 
 Pruebas end-to-end:
-Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 17.1s (`desktop-chromium` y `mobile-chromium` sobre `/`, `/login`, `/registro`, `/recuperar-contrasena` y redirección protegida de `/dashboard`, `/dashboard/alojamiento`, `/dashboard/unidades`, `/dashboard/galeria` y `/onboarding`).
+Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 18.7s (`desktop-chromium` y `mobile-chromium`).
 
 Pruebas de seguridad:
-Ejecutadas parcialmente (`npm audit`: 0 vulnerabilidades; escaneo de secretos en archivos rastreados: 0 coincidencias). Pruebas de aislamiento multi-tenant/RLS pendientes de implementación en Entrega 1.
+Ejecutadas (`npm audit --omit=dev`: 0 vulnerabilidades en producción; validación de magic bytes JPEG/PNG/WebP; organización única serializada con `FOR UPDATE`; guard `requireActiveOwnerOrganization`; `FORCE ROW LEVEL SECURITY` verificado contra Supabase).
 
 Pruebas responsive:
 Verificadas en `/` mediante Playwright (`mobile-chromium` sin desbordamiento horizontal).
@@ -158,13 +158,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 3 (Alojamientos, Unidades, Fotografías y Auditoría) — Implementación y verificación en rama `feat/entrega-3-properties-units-media`.
+Correcciones de seguridad P0 y P1 de la Entrega Técnica 3 en rama `feat/entrega-3-properties-units-media`.
 
 Resultado:
-Gestión de alojamiento único (`DEC-011`), unidades con cuota `max_units = 2` serializada con `FOR UPDATE`, galería en Supabase Storage (`0003_storage_bucket.sql` endurecida), `audit_logs` y vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria` operativas.
+Implementadas validaciones de *magic bytes* (`ALTO-01`), bloqueo de múltiples organizaciones con `FOR UPDATE` (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), visibilidad pública MVP (`MEDIO-01`), revalidación de `/dashboard/galeria` + retorno estructurado de `deleteMediaAction` (`MEDIO-02`) y manejo seguro de UUIDs inválidos (`BAJO-02`).
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (26/26), `npm run test:integration` (9/9 contra Supabase) y `npm run test:e2e` (18/18 en 17.1s), más auditoría en `docs/ENTREGA_3_REPORT.md`.
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (28/28), `npm run test:integration` (12/12 contra Supabase), `npm run test:e2e` (18/18 en 18.7s) y `npm audit --omit=dev` (0 vulnerabilidades).
 
 ---
 

@@ -149,6 +149,85 @@ export function validateMediaFile(
 }
 
 /**
+ * Detecta el tipo MIME real de una imagen inspeccionando su firma binaria (magic bytes).
+ */
+export function detectImageMimeFromBytes(
+  bytes: Uint8Array
+): AllowedMediaMimeType | null {
+  // JPEG: FF D8 FF
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    return "image/jpeg";
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+
+  // WebP: "RIFF" (0..3) + "WEBP" (8..11)
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+
+  return null;
+}
+
+/**
+ * Valida tanto metadatos (MIME declarado y tamaño) como la firma binaria real del archivo.
+ */
+export function validateMediaBuffer(
+  declaredMimeType: string,
+  bytes: Uint8Array
+): MediaFileValidationResult {
+  const metaValidation = validateMediaFile({
+    mimeType: declaredMimeType,
+    sizeBytes: bytes.byteLength,
+  });
+  if (!metaValidation.valid) {
+    return metaValidation;
+  }
+
+  const detectedMime = detectImageMimeFromBytes(bytes);
+  if (!detectedMime || detectedMime !== metaValidation.mimeType) {
+    return {
+      valid: false,
+      error:
+        "El contenido del archivo no corresponde a una imagen JPG, PNG o WebP válida.",
+    };
+  }
+
+  return {
+    valid: true,
+    mimeType: detectedMime,
+  };
+}
+
+/**
  * Lista las fotografías activas (`deletedAt IS NULL`) de un alojamiento ordenadas por `sortOrder, createdAt`.
  */
 export async function listPropertyMedia(
@@ -209,10 +288,9 @@ export async function uploadPropertyMedia(
       ? assertValidUuid(input.unitId, "unitId")
       : null;
 
-  const fileValidation = validateMediaFile({
-    mimeType: input.file.type,
-    sizeBytes: input.file.size,
-  });
+  const fileBuffer = await input.file.arrayBuffer();
+  const fileBytes = new Uint8Array(fileBuffer);
+  const fileValidation = validateMediaBuffer(input.file.type, fileBytes);
 
   if (!fileValidation.valid) {
     return { ok: false, error: fileValidation.error };
@@ -224,7 +302,8 @@ export async function uploadPropertyMedia(
     typeof input.altText === "string" && input.altText.trim().length > 0
       ? input.altText.trim().slice(0, 255)
       : null;
-  const visibility = input.visibility === "private" ? "private" : "public";
+  // Durante el MVP todas las fotografías se almacenan como públicas (MEDIO-01).
+  const visibility = "public" as const;
   const bucket = getStorageBucketName();
 
   return withTenantContext(validOrgId, async (tx) => {
@@ -295,7 +374,6 @@ export async function uploadPropertyMedia(
         : 0;
 
     const supabase = await getStorageClient();
-    const fileBuffer = await input.file.arrayBuffer();
     const { error: uploadError } = await supabase.storage
       .from(bucket)
       .upload(storagePath, fileBuffer, {

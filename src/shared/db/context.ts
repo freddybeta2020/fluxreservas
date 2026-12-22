@@ -7,10 +7,17 @@ const UUID_REGEX =
 export type TenantTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /**
+ * Indica si una cadena tiene formato UUID válido.
+ */
+export function isValidUuid(value: string): boolean {
+  return typeof value === "string" && UUID_REGEX.test(value.trim());
+}
+
+/**
  * Valida estrictamente que el identificador sea un UUID válido (fail-closed).
  */
 export function assertValidUuid(value: string, label = "organizationId"): string {
-  if (typeof value !== "string" || !UUID_REGEX.test(value.trim())) {
+  if (!isValidUuid(value)) {
     throw new Error(`Invalid UUID provided for ${label}.`);
   }
   return value.trim();
