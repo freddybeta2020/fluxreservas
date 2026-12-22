@@ -37,7 +37,7 @@
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`** y corrección de revalidación en commit actual sobre esta rama.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, corrección revalidación **`f0bc998`** y validaciones/alertas en commit actual sobre esta rama.
 - Entrega 4 aún no se ha fusionado a `main`.
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
@@ -45,7 +45,7 @@
 Bloque 5B (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run typecheck`: **APROBADO**.
 - `npm run lint`: **APROBADO**.
-- `npm run test:unit`: **46/46 pruebas aprobadas** en 9 archivos (`reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2).
+- `npm run test:unit`: **51/51 pruebas aprobadas** en 10 archivos (`reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5).
 - `npx dotenv run -f .env.local -- npm run test:integration`: **32/32 pruebas aprobadas** en 8 archivos contra Supabase PostgreSQL (`reservations-queries.test.ts`: 2/2).
 - `npm run build`: **APROBADO**.
 - `npm run test:e2e`: **24/24 pruebas aprobadas** en escritorio y móvil (`20.4s`), más inspección visual de `ReservationsManager` y `AdminCalendarView` en `320, 375, 390, 768, 1024 y 1440 px` con `overflow=false`.

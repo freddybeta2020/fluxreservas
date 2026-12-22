@@ -103,7 +103,7 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 9 archivos de pruebas, 46 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 4/4; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2).
+Ejecutadas (`npm run test:unit`): 10 archivos de pruebas, 51 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 4/4; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5).
 
 Pruebas de integración:
 Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 8 archivos, 32/32 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5 cubriendo bloqueos consecutivos, `23P01`, concurrencia simultánea y liberación; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2 cubriendo listado, filtros y bloqueos activos con aislamiento multi-tenant).

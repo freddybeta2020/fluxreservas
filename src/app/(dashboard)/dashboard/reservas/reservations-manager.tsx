@@ -10,6 +10,11 @@ import {
   rescheduleConfirmedReservationAction,
   type ReservationActionState,
 } from "@/modules/reservations/actions";
+import {
+  validateRescheduleDatesDraft,
+  validateReservationFormDraft,
+  type ReservationFieldName,
+} from "@/modules/reservations/client-validation";
 import type {
   ReservationListItem,
   ReservationStatus,
@@ -135,59 +140,98 @@ export function ReservationsManager({
 
   // Panel activo por fila (detalles / confirmar / reprogramar / cancelar)
   const [activePanel, setActivePanel] = useState<ActiveRowPanel>(null);
+  const [clientError, setClientError] = useState<string | null>(null);
+  const [invalidFields, setInvalidFields] = useState<ReservationFieldName[]>([]);
+  const [rescheduleClientError, setRescheduleClientError] = useState<
+    string | null
+  >(null);
 
-  // Server Actions
+  // Server Actions con manejo seguro de errores inesperados
   const [createState, createAction, isCreating] = useActionState<
     ReservationActionState,
     FormData
   >(async (prevState, formData) => {
-    const next = await createPendingReservationAction(prevState, formData);
-    if (next?.success) {
-      setShowCreateForm(false);
-      setDraftGuestName("");
-      setDraftGuestPhone("");
-      setDraftGuestEmail("");
-      setDraftAgreedPrice("");
-      setDraftNotes("");
-      router.refresh();
+    try {
+      const next = await createPendingReservationAction(prevState, formData);
+      if (next?.success) {
+        setShowCreateForm(false);
+        setClientError(null);
+        setInvalidFields([]);
+        setDraftGuestName("");
+        setDraftGuestPhone("");
+        setDraftGuestEmail("");
+        setDraftAgreedPrice("");
+        setDraftNotes("");
+        router.refresh();
+      }
+      return next;
+    } catch {
+      return {
+        error:
+          "Ocurrió un error inesperado al guardar la reserva. Tus datos se conservaron; intenta nuevamente.",
+      };
     }
-    return next;
   }, null);
 
   const [confirmState, confirmAction, isConfirming] = useActionState<
     ReservationActionState,
     FormData
   >(async (prevState, formData) => {
-    const next = await confirmReservationAction(prevState, formData);
-    if (next?.success) {
-      setActivePanel(null);
-      router.refresh();
+    try {
+      const next = await confirmReservationAction(prevState, formData);
+      if (next?.success) {
+        setActivePanel(null);
+        router.refresh();
+      }
+      return next;
+    } catch {
+      return {
+        error:
+          "Ocurrió un error inesperado al confirmar la reserva. Intenta nuevamente.",
+      };
     }
-    return next;
   }, null);
 
   const [cancelState, cancelAction, isCancelling] = useActionState<
     ReservationActionState,
     FormData
   >(async (prevState, formData) => {
-    const next = await cancelReservationAction(prevState, formData);
-    if (next?.success) {
-      setActivePanel(null);
-      router.refresh();
+    try {
+      const next = await cancelReservationAction(prevState, formData);
+      if (next?.success) {
+        setActivePanel(null);
+        router.refresh();
+      }
+      return next;
+    } catch {
+      return {
+        error:
+          "Ocurrió un error inesperado al cancelar la reserva. Intenta nuevamente.",
+      };
     }
-    return next;
   }, null);
 
   const [rescheduleState, rescheduleAction, isRescheduling] = useActionState<
     ReservationActionState,
     FormData
   >(async (prevState, formData) => {
-    const next = await rescheduleConfirmedReservationAction(prevState, formData);
-    if (next?.success) {
-      setActivePanel(null);
-      router.refresh();
+    try {
+      const next = await rescheduleConfirmedReservationAction(
+        prevState,
+        formData
+      );
+      if (next?.success) {
+        setActivePanel(null);
+        setRescheduleClientError(null);
+        router.refresh();
+      }
+      return next;
+    } catch {
+      return {
+        error:
+          "Ocurrió un error inesperado al reprogramar la reserva. Intenta nuevamente.",
+      };
     }
-    return next;
   }, null);
 
   const filteredReservations = useMemo(() => {
@@ -229,6 +273,42 @@ export function ReservationsManager({
 
   const globalFeedback =
     confirmState ?? cancelState ?? rescheduleState ?? createState;
+
+  const isFieldInvalid = (field: ReservationFieldName): boolean =>
+    invalidFields.includes(field);
+
+  const fieldBorderClass = (field: ReservationFieldName): string =>
+    isFieldInvalid(field)
+      ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/30"
+      : "border-slate-300";
+
+  const handleCreateSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const validation = validateReservationFormDraft({
+      unitId: draftUnitId,
+      unitCapacity: selectedDraftUnit?.capacity,
+      guestName: draftGuestName,
+      guestPhone: draftGuestPhone,
+      guestEmail: draftGuestEmail,
+      checkIn: draftCheckIn,
+      checkOut: draftCheckOut,
+      todayIso,
+      adults: draftAdults,
+      children: draftChildren,
+      agreedPrice: draftAgreedPrice,
+    });
+
+    if (!validation.valid) {
+      event.preventDefault();
+      setClientError(validation.error);
+      setInvalidFields(validation.invalidFields);
+      return;
+    }
+
+    setClientError(null);
+    setInvalidFields([]);
+  };
+
+  const activeCreateError = clientError ?? createState?.error ?? null;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -350,7 +430,12 @@ export function ReservationsManager({
             </div>
           </div>
 
-          <form action={createAction} className="mt-4 space-y-4">
+          <form
+            action={createAction}
+            onSubmit={handleCreateSubmit}
+            noValidate
+            className="mt-4 space-y-4"
+          >
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div>
                 <label
@@ -363,9 +448,13 @@ export function ReservationsManager({
                   id="new-res-unit"
                   name="unitId"
                   required
+                  aria-invalid={isFieldInvalid("unitId")}
                   value={draftUnitId}
-                  onChange={(e) => setDraftUnitId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  onChange={(e) => {
+                    setDraftUnitId(e.target.value);
+                    setClientError(null);
+                  }}
+                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("unitId")}`}
                 >
                   {activeUnits.map((unit) => (
                     <option key={unit.id} value={unit.id}>
@@ -390,10 +479,14 @@ export function ReservationsManager({
                   required
                   minLength={2}
                   maxLength={150}
+                  aria-invalid={isFieldInvalid("guestName")}
                   value={draftGuestName}
-                  onChange={(e) => setDraftGuestName(e.target.value)}
+                  onChange={(e) => {
+                    setDraftGuestName(e.target.value);
+                    setClientError(null);
+                  }}
                   placeholder="Ej. María González"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("guestName")}`}
                 />
               </div>
 
@@ -409,10 +502,14 @@ export function ReservationsManager({
                   name="guestPhone"
                   type="tel"
                   required
+                  aria-invalid={isFieldInvalid("guestPhone")}
                   value={draftGuestPhone}
-                  onChange={(e) => setDraftGuestPhone(e.target.value)}
+                  onChange={(e) => {
+                    setDraftGuestPhone(e.target.value);
+                    setClientError(null);
+                  }}
                   placeholder="Ej. 573101234567"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("guestPhone")}`}
                 />
               </div>
 
@@ -427,10 +524,14 @@ export function ReservationsManager({
                   id="new-res-email"
                   name="guestEmail"
                   type="email"
+                  aria-invalid={isFieldInvalid("guestEmail")}
                   value={draftGuestEmail}
-                  onChange={(e) => setDraftGuestEmail(e.target.value)}
+                  onChange={(e) => {
+                    setDraftGuestEmail(e.target.value);
+                    setClientError(null);
+                  }}
                   placeholder="huesped@correo.com"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("guestEmail")}`}
                 />
               </div>
 
@@ -447,9 +548,13 @@ export function ReservationsManager({
                   type="date"
                   required
                   min={todayIso}
+                  aria-invalid={isFieldInvalid("checkIn")}
                   value={draftCheckIn}
-                  onChange={(e) => setDraftCheckIn(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  onChange={(e) => {
+                    setDraftCheckIn(e.target.value);
+                    setClientError(null);
+                  }}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("checkIn")}`}
                 />
               </div>
 
@@ -466,9 +571,13 @@ export function ReservationsManager({
                   type="date"
                   required
                   min={draftCheckIn || todayIso}
+                  aria-invalid={isFieldInvalid("checkOut")}
                   value={draftCheckOut}
-                  onChange={(e) => setDraftCheckOut(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  onChange={(e) => {
+                    setDraftCheckOut(e.target.value);
+                    setClientError(null);
+                  }}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("checkOut")}`}
                 />
               </div>
 
@@ -487,9 +596,13 @@ export function ReservationsManager({
                     min={1}
                     max={50}
                     required
+                    aria-invalid={isFieldInvalid("adults")}
                     value={draftAdults}
-                    onChange={(e) => setDraftAdults(Number(e.target.value) || 1)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                    onChange={(e) => {
+                      setDraftAdults(Number(e.target.value) || 1);
+                      setClientError(null);
+                    }}
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("adults")}`}
                   />
                 </div>
                 <div>
@@ -505,11 +618,15 @@ export function ReservationsManager({
                     type="number"
                     min={0}
                     max={50}
+                    aria-invalid={isFieldInvalid("children")}
                     value={draftChildren}
-                    onChange={(e) =>
-                      setDraftChildren(Math.max(0, Number(e.target.value) || 0))
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                    onChange={(e) => {
+                      setDraftChildren(
+                        Math.max(0, Number(e.target.value) || 0)
+                      );
+                      setClientError(null);
+                    }}
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("children")}`}
                   />
                 </div>
               </div>
@@ -527,10 +644,14 @@ export function ReservationsManager({
                   type="number"
                   min={0}
                   step="1000"
+                  aria-invalid={isFieldInvalid("agreedPrice")}
                   value={draftAgreedPrice}
-                  onChange={(e) => setDraftAgreedPrice(e.target.value)}
+                  onChange={(e) => {
+                    setDraftAgreedPrice(e.target.value);
+                    setClientError(null);
+                  }}
                   placeholder="Dejar vacío para usar estimado"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("agreedPrice")}`}
                 />
               </div>
             </div>
@@ -578,12 +699,13 @@ export function ReservationsManager({
               ) : null}
             </div>
 
-            {createState?.error ? (
+            {activeCreateError ? (
               <p
                 role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+                aria-live="assertive"
+                className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-900 sm:text-sm"
               >
-                {createState.error}
+                {activeCreateError}
               </p>
             ) : null}
 
@@ -889,6 +1011,21 @@ export function ReservationsManager({
                 {isPanelOpen && activePanel?.kind === "reschedule" ? (
                   <form
                     action={rescheduleAction}
+                    noValidate
+                    onSubmit={(event) => {
+                      const fd = new FormData(event.currentTarget);
+                      const check = validateRescheduleDatesDraft(
+                        String(fd.get("checkIn") ?? ""),
+                        String(fd.get("checkOut") ?? ""),
+                        todayIso
+                      );
+                      if (!check.valid) {
+                        event.preventDefault();
+                        setRescheduleClientError(check.error);
+                        return;
+                      }
+                      setRescheduleClientError(null);
+                    }}
                     className="mt-3 space-y-2.5 rounded-lg border border-teal-200 bg-teal-50/50 p-3"
                   >
                     <input type="hidden" name="reservationId" value={res.id} />
@@ -948,6 +1085,15 @@ export function ReservationsManager({
                         />
                       </div>
                     </div>
+                    {rescheduleClientError || rescheduleState?.error ? (
+                      <p
+                        role="alert"
+                        aria-live="assertive"
+                        className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+                      >
+                        {rescheduleClientError ?? rescheduleState?.error}
+                      </p>
+                    ) : null}
                     <div className="flex flex-wrap justify-end gap-2">
                       <button
                         type="button"
