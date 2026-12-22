@@ -78,3 +78,8 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Incorporado bloqueo `FOR UPDATE` en `archiveUnit` (`src/modules/units/service.ts`) y orden consistente de bloqueos (`units` -> `reservations` -> `unit_occupancy`) para evitar deadlocks y carreras entre archivado y confirmación.
 - Centralizado `isPostgresExclusionViolation` en `src/shared/db/errors.ts` para manejo atómico de `23P01` (`EXCLUDE USING GiST`) con rollback transaccional y auditoría sin PII (`reservation.confirmed`, `reservation.cancelled`, `reservation.rescheduled`).
 - Pruebas unitarias (`tests/unit/reservations-validation.test.ts`: `38/38` totales) e integración contra Supabase (`tests/integration/reservations-lifecycle.test.ts`: `30/30` totales, cubriendo confirmación, duplicados, bloqueos manuales, confirmaciones simultáneas, cancelaciones, liberación de fechas, reprogramación con rollback, aislamiento multi-tenant y carrera `archiveUnit` vs `confirmReservation`).
+
+### Entrega Técnica 4 - Bloque 5A: Calendario Administrativo Visual (en rama `feat/entrega-4-availability-reservations`)
+- Implementada ruta protegida `/dashboard/calendario` (`src/app/(dashboard)/dashboard/calendario/page.tsx`, `admin-calendar-view.tsx`) y enlace en `DashboardNav`.
+- Implementados helpers puros en `src/modules/availability/calendar.ts` para navegación mensual (`?month=YYYY-MM`), construcción de días y resolución visual de medio día `[check_in, check_out)` para fechas consecutivas sin ambigüedad ni exposición de PII.
+- Pruebas unitarias (`tests/unit/calendar-view.test.ts`: `41/41` totales), integración (`30/30`) y E2E (`tests/e2e/dashboard-routes.spec.ts`: `22/22` en escritorio y móvil).
