@@ -46,7 +46,8 @@ de la aplicación.
 - [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
 - [x] Entrega Técnica 1: Migración SQL `0001_init.sql` aplicada en Supabase, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y pruebas unitarias (`11/11`) e integración RLS/GiST (`6/6`) verificadas contra PostgreSQL real.
 - [x] Entrega Técnica 2: Autenticación con Supabase Auth SSR (`/login`, `/registro`, `/recuperar-contrasena`, `/auth/callback`), creación atómica de organización en `/onboarding`, `0002_user_memberships_fn.sql` (`get_user_organizations`), `/dashboard` protegido y pruebas unitarias (`20/20`).
-- [x] Entrega Técnica 3 (Correcciones P0/P1 aplicadas): Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` + validación de *magic bytes* JPEG/PNG/WebP), organización única por propietario (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria`, pruebas unitarias (`28/28`), integración (`12/12` contra Supabase) y E2E (`18/18`).
+- [x] Entrega Técnica 3: Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` + validación de *magic bytes* JPEG/PNG/WebP), organización única por propietario (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria` (fusionada a `main` en `ab99a1d`).
+- [ ] Entrega Técnica 4 — Bloque 1 (Completado en rama `feat/entrega-4-availability-reservations`): Utilidades de fechas `[check_in, check_out)`, zona horaria IANA (`America/Bogota`), `allowSameDayBooking` y consultas de disponibilidad sobre `UNIT_OCCUPANCY` (`checkUnitAvailability`, `listUnitActiveOccupancies`). Pendientes Bloques 2+ (bloqueos manuales, reservas, calendario y concurrencia).
 
 ---
 
@@ -88,7 +89,7 @@ Prioridad media:
 | Alojamientos    | Implementado (Entrega 3) |
 | Unidades        | Implementado (Entrega 3) |
 | Reservas        | No iniciado |
-| Calendario      | No iniciado |
+| Calendario      | En progreso (Motor de disponibilidad Bloque 1) |
 | Sitios públicos | No iniciado |
 | Administración  | No iniciado |
 | Suscripciones   | No iniciado |
@@ -98,10 +99,10 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 4 archivos de pruebas, 28 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8 incluyendo magic bytes y `isValidUuid`).
+Ejecutadas (`npm run test:unit`): 5 archivos de pruebas, 33 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 5/5).
 
 Pruebas de integración:
-Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 3 archivos, 12/12 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3 cubriendo concurrencia de organización única, estado suspendido y acceso cruzado).
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 4 archivos, 15/15 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3).
 
 Pruebas end-to-end:
 Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 18.7s (`desktop-chromium` y `mobile-chromium`).
@@ -158,13 +159,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Correcciones de seguridad P0 y P1 de la Entrega Técnica 3 en rama `feat/entrega-3-properties-units-media`.
+Entrega Técnica 4 - Bloque 1 (Motor de Fechas y Disponibilidad) en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Implementadas validaciones de *magic bytes* (`ALTO-01`), bloqueo de múltiples organizaciones con `FOR UPDATE` (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), visibilidad pública MVP (`MEDIO-01`), revalidación de `/dashboard/galeria` + retorno estructurado de `deleteMediaAction` (`MEDIO-02`) y manejo seguro de UUIDs inválidos (`BAJO-02`).
+Implementadas utilidades de fechas `[check_in, check_out)` con zona horaria IANA y `allowSameDayBooking` (`src/shared/dates/index.ts`), y servicio de consulta de disponibilidad sobre `UNIT_OCCUPANCY` bajo RLS (`src/modules/availability/service.ts`). Sin interfaces visuales ni mutaciones de reservas/bloqueos todavía.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (28/28), `npm run test:integration` (12/12 contra Supabase), `npm run test:e2e` (18/18 en 18.7s) y `npm audit --omit=dev` (0 vulnerabilidades).
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (33/33) y `npm run test:integration` (15/15 contra Supabase PostgreSQL real).
 
 ---
 

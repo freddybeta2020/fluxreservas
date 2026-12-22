@@ -57,3 +57,8 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Nuevas vistas en `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria`, más resumen real en `/dashboard`.
 - Pruebas unitarias (`26/26`), integración contra Supabase (`9/9`) y Playwright E2E (`18/18` en puerto aislado `3100`).
 - Correcciones de seguridad P0/P1 de Entrega 3: validación de *magic bytes* (JPEG/PNG/WebP), bloqueo serializado de segunda organización por propietario (`FOR UPDATE`), guard `requireActiveOwnerOrganization` (organización y suscripción activas), visibilidad pública única en MVP, revalidación de `/dashboard/galeria`, retorno estructurado en `deleteMediaAction` y captura segura de UUIDs inválidos (`28/28` unitarias, `12/12` integración contra Supabase, `18/18` E2E, `0` vulnerabilidades en producción).
+
+### Entrega Técnica 4 — Bloque 1: Motor de Fechas y Disponibilidad (En progreso)
+- Creación de `src/shared/dates/index.ts` (validación estricta `YYYY-MM-DD`, cálculo de noches, intervalos semiabiertos `[check_in, check_out)`, zona horaria IANA y validación de `allowSameDayBooking`).
+- Implementación de `src/modules/availability/service.ts` (`checkUnitAvailability` y `listUnitActiveOccupancies` sobre `unit_occupancy` con `status = 'active'` y `withTenantContext`).
+- Pruebas unitarias (`tests/unit/availability-dates.test.ts`: 33/33 totales) e integración contra Supabase (`tests/integration/availability-query.test.ts`: 15/15 totales).

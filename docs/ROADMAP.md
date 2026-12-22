@@ -110,7 +110,7 @@ en el entorno de desarrollo.
 
 # FASE 5. DESARROLLO DEL MVP
 
-Estado: En progreso (Entrega Técnica 3 verificada con correcciones P0/P1)
+Estado: En progreso (Entrega Técnica 4 - Bloque 1 implementado)
 
 ## Módulo 1. Usuarios
 
