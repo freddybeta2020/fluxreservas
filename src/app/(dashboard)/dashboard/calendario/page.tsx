@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 interface CalendarPageProps {
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; unit?: string }>;
 }
 
 export default async function CalendarPage({ searchParams }: CalendarPageProps) {
@@ -46,6 +46,14 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const units = property
     ? await listPropertyUnits(org.organizationId, property.id)
     : [];
+
+  const requestedUnitId =
+    typeof resolvedSearchParams.unit === "string"
+      ? resolvedSearchParams.unit.trim()
+      : "";
+  const matchedUnit = units.find((u) => u.id === requestedUnitId);
+  const defaultUnit = units.find((u) => u.status === "active") ?? units[0];
+  const selectedUnitId = matchedUnit?.id ?? defaultUnit?.id ?? null;
 
   const occupanciesByUnit: Record<string, ActiveOccupancyWindow[]> = {};
 
@@ -108,6 +116,7 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
               status: u.status,
               capacity: u.capacity,
             }))}
+            selectedUnitId={selectedUnitId}
             occupanciesByUnit={occupanciesByUnit}
           />
         )}

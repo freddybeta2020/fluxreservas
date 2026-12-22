@@ -83,3 +83,8 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Implementada ruta protegida `/dashboard/calendario` (`src/app/(dashboard)/dashboard/calendario/page.tsx`, `admin-calendar-view.tsx`) y enlace en `DashboardNav`.
 - Implementados helpers puros en `src/modules/availability/calendar.ts` para navegación mensual (`?month=YYYY-MM`), construcción de días y resolución visual de medio día `[check_in, check_out)` para fechas consecutivas sin ambigüedad ni exposición de PII.
 - Pruebas unitarias (`tests/unit/calendar-view.test.ts`: `41/41` totales), integración (`30/30`) y E2E (`tests/e2e/dashboard-routes.spec.ts`: `22/22` en escritorio y móvil).
+
+### Entrega Técnica 4 - Rediseño UX/UI Bloque 5A: Calendario Mensual estilo Google Calendar (en rama `feat/entrega-4-availability-reservations`)
+- Rediseñado `/dashboard/calendario` (`AdminCalendarView`, `page.tsx`) a calendario mensual tradicional de 7 columnas (Lunes a Domingo), casillas amplias, selector de unidad (`?unit=...`), barras verdes para reservas confirmadas, barras naranjas para bloqueos manuales, día actual destacado y resumen cronológico móvil.
+- Añadidos `buildMondayFirstMonthGrid` y `resolveDayOccupancySegments` en `src/modules/availability/calendar.ts` para visualizar entradas, estadías y salidas `[check_in, check_out)` el mismo día sin ambigüedad.
+- Pruebas unitarias (`tests/unit/calendar-view.test.ts`: `42/42` totales), integración (`30/30`) y E2E (`22/22` en escritorio y móvil).

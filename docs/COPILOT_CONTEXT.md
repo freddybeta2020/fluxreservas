@@ -30,14 +30,14 @@
 | 4, Bloque 2 | Bloqueos manuales y liberación implementados en rama de desarrollo |
 | 4, Bloque 3A | Creación de reservas manuales `pending` implementada en rama de desarrollo |
 | 4, Bloque 3B | **Implementado y probado en rama**: confirmar, cancelar, reprogramar, orden `units -> reservations -> unit_occupancy` y `FOR UPDATE` en `archiveUnit` |
-| 4, Bloque 5A | **Implementado y probado en rama**: calendario administrativo visual `/dashboard/calendario` por unidades, meses y medio día `[check_in, check_out)` |
+| 4, Bloque 5A | **Implementado, rediseñado y probado en rama**: calendario mensual estilo Google Calendar `/dashboard/calendario` (Lun-Dom, selector de unidad, barras verdes/naranjas, `[check_in, check_out)`) |
 | 4, Bloque 5B | **Pendiente**: formularios de reservas y bloqueos manuales en panel y pruebas E2E autenticadas |
 | 5 | **Planificado / Pendiente**: sitio público dinámico, calendario para visitantes, cotizador y WhatsApp |
 
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (documentación `93434d2`); Bloque 5A en commit actual sobre esta rama.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (documentación `93434d2`); Bloque 5A: **`18a5811`**; rediseño UX/UI Bloque 5A en commit actual sobre esta rama.
 - Entrega 4 aún no se ha fusionado a `main`.
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
@@ -45,7 +45,7 @@
 Bloque 5A (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run typecheck`: **APROBADO**.
 - `npm run lint`: **APROBADO**.
-- `npm run test:unit`: **41/41 pruebas aprobadas** en 7 archivos (`calendar-view.test.ts`: 3/3).
+- `npm run test:unit`: **42/42 pruebas aprobadas** en 7 archivos (`calendar-view.test.ts`: 4/4).
 - `npx dotenv run -f .env.local -- npm run test:integration`: **30/30 pruebas aprobadas** en 7 archivos contra Supabase PostgreSQL.
 - `npm run build`: **APROBADO**.
 - `npm run test:e2e`: **22/22 pruebas aprobadas** en escritorio y móvil (`17.9s`), incluyendo redirección protegida de `/dashboard/calendario` sin sesión.

@@ -18,7 +18,30 @@ const MONTH_NAMES_ES = [
   "Diciembre",
 ] as const;
 
-const WEEKDAY_SHORT_ES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
+const WEEKDAY_MONDAY_FIRST_ES = [
+  "Lun",
+  "Mar",
+  "Mié",
+  "Jue",
+  "Vie",
+  "Sáb",
+  "Dom",
+] as const;
+
+export type CalendarEventRole = "checkin" | "stay" | "checkout";
+
+export interface CalendarDayOccupancySegment {
+  occupancyId: string;
+  occupancyType: "reservation" | "manual_block";
+  role: CalendarEventRole;
+  startDate: string;
+  endDate: string;
+  label: string;
+}
+
+export interface CalendarGridSlot {
+  day: CalendarDayInfo | null;
+}
 
 export type DayHalfStatus = "available" | "reservation" | "manual_block";
 
@@ -141,16 +164,104 @@ export function buildMonthDays(
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = `${year}-${pad2(month)}-${pad2(day)}`;
     const utcDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const mondayFirstIndex = (utcDay + 6) % 7;
     days.push({
       date,
       dayNumber: day,
-      weekdayShort: WEEKDAY_SHORT_ES[utcDay] ?? "",
+      weekdayShort: WEEKDAY_MONDAY_FIRST_ES[mondayFirstIndex] ?? "",
       isWeekend: utcDay === 0 || utcDay === 6,
       isToday: isValidIsoDate(todayIso) && date === todayIso,
     });
   }
 
   return days;
+}
+
+/**
+ * Construye una grilla mensual tradicional de 7 columnas (Lunes a Domingo),
+ * rellenando con celdas vacías al inicio y final para completar semanas.
+ */
+export function buildMondayFirstMonthGrid(
+  year: number,
+  month: number,
+  todayIso: string
+): CalendarGridSlot[] {
+  const days = buildMonthDays(year, month, todayIso);
+  const firstUtcDay = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const leadingEmptyCount = (firstUtcDay + 6) % 7;
+
+  const slots: CalendarGridSlot[] = [];
+  for (let i = 0; i < leadingEmptyCount; i += 1) {
+    slots.push({ day: null });
+  }
+  for (const day of days) {
+    slots.push({ day });
+  }
+  while (slots.length % 7 !== 0) {
+    slots.push({ day: null });
+  }
+
+  return slots;
+}
+
+/**
+ * Resuelve los segmentos visuales que tocan un día específico bajo `[startDate, endDate)`.
+ * Ordena salidas (`checkout`) primero y entradas/estadías (`checkin`/`stay`) después,
+ * permitiendo visualizar entrada y salida el mismo día sin ambigüedad.
+ */
+export function resolveDayOccupancySegments(
+  dayIso: string,
+  occupancies: readonly ActiveOccupancyWindow[]
+): CalendarDayOccupancySegment[] {
+  const segments: CalendarDayOccupancySegment[] = [];
+
+  for (const occ of occupancies) {
+    if (occ.endDate === dayIso) {
+      segments.push({
+        occupancyId: occ.id,
+        occupancyType: occ.occupancyType,
+        role: "checkout",
+        startDate: occ.startDate,
+        endDate: occ.endDate,
+        label:
+          occ.occupancyType === "reservation"
+            ? "Salida · Reserva"
+            : "Fin bloqueo",
+      });
+    } else if (occ.startDate === dayIso) {
+      segments.push({
+        occupancyId: occ.id,
+        occupancyType: occ.occupancyType,
+        role: "checkin",
+        startDate: occ.startDate,
+        endDate: occ.endDate,
+        label:
+          occ.occupancyType === "reservation"
+            ? "Entrada · Reserva"
+            : "Inicio bloqueo",
+      });
+    } else if (occ.startDate < dayIso && occ.endDate > dayIso) {
+      segments.push({
+        occupancyId: occ.id,
+        occupancyType: occ.occupancyType,
+        role: "stay",
+        startDate: occ.startDate,
+        endDate: occ.endDate,
+        label:
+          occ.occupancyType === "reservation"
+            ? "Reserva confirmada"
+            : "Bloqueo manual",
+      });
+    }
+  }
+
+  const order: Record<CalendarEventRole, number> = {
+    checkout: 0,
+    stay: 1,
+    checkin: 2,
+  };
+
+  return segments.sort((a, b) => order[a.role] - order[b.role]);
 }
 
 function halfLabel(status: DayHalfStatus): string {

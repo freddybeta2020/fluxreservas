@@ -35,12 +35,17 @@ export {
 } from "./actions";
 
 export {
+  buildMondayFirstMonthGrid,
   buildMonthDays,
   countOccupiedNightsInMonth,
   parseCalendarMonthParam,
   resolveDayCellState,
+  resolveDayOccupancySegments,
   type CalendarDayCellState,
   type CalendarDayInfo,
+  type CalendarDayOccupancySegment,
+  type CalendarEventRole,
+  type CalendarGridSlot,
   type CalendarMonthInfo,
   type DayHalfStatus,
 } from "./calendar";

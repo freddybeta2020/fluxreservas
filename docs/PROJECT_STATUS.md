@@ -50,7 +50,7 @@ de la aplicación.
 - [ ] Entrega Técnica 4 — Bloque 2 (Completado en rama `feat/entrega-4-availability-reservations`): Bloqueos manuales de disponibilidad (`createManualBlock`, `releaseManualBlock`, `createManualBlockAction`, `releaseManualBlockAction`) con `FOR UPDATE`, `EXCLUDE USING GiST` (`23P01`), RLS, auditoría y pruebas de concurrencia.
 - [ ] Entrega Técnica 4 — Bloque 3A (Completado en rama `feat/entrega-4-availability-reservations`): Creación de reservas manuales en estado `pending` (`createPendingReservation`, `createPendingReservationAction`) sin inserción en `UNIT_OCCUPANCY`, recálculo de `estimatedPrice` en servidor, validación de capacidad/fechas/zona horaria, `FOR UPDATE` sobre unidad, auditoría `reservation.created` sin PII y pruebas unitarias/integración.
 - [ ] Entrega Técnica 4 — Bloque 3B (Completado en rama `feat/entrega-4-availability-reservations`): Ciclo de vida de reservas (`confirmReservation`, `cancelReservation`, `rescheduleConfirmedReservation` y Server Actions protegidas) con orden consistente de bloqueos (`units` -> `reservations` -> `unit_occupancy`), `FOR UPDATE` en `archiveUnit`, manejo atómico de `EXCLUDE USING GiST` (`23P01`) con rollback transaccional, auditoría sin PII y pruebas de concurrencia.
-- [ ] Entrega Técnica 4 — Bloque 5A (Completado en rama `feat/entrega-4-availability-reservations`): Calendario administrativo visual en `/dashboard/calendario` (`AdminCalendarView`, navegación por meses, vista por unidades, leyenda de colores, representación de medio día `[check_in, check_out)` para fechas consecutivas, vista móvil responsive, protección sin sesión y pruebas unitarias/E2E). Pendiente Bloque 5B (formularios de reservas y bloqueos manuales en panel).
+- [ ] Entrega Técnica 4 — Bloque 5A (Completado y rediseñado en rama `feat/entrega-4-availability-reservations`): Calendario administrativo visual estilo Google Calendar en `/dashboard/calendario` (`AdminCalendarView`, 7 columnas Lunes a Domingo, casillas amplias, selector de unidad, barras verdes para reservas confirmadas, barras naranjas para bloqueos manuales, día actual destacado, navegación por meses y representación clara de `[check_in, check_out)` con entrada/salida el mismo día). Pendiente Bloque 5B (formularios de reservas y bloqueos manuales en panel).
 
 ---
 
@@ -102,7 +102,7 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 7 archivos de pruebas, 41 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 4/4; `calendar-view.test.ts`: 3/3).
+Ejecutadas (`npm run test:unit`): 7 archivos de pruebas, 42 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 4/4; `calendar-view.test.ts`: 4/4).
 
 Pruebas de integración:
 Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 7 archivos, 30/30 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5 cubriendo bloqueos consecutivos, `23P01`, concurrencia simultánea y liberación; `pending-reservations.test.ts`: 3/3 cubriendo creación `pending`, recálculo de precio en servidor, capacidad, aislamiento multi-tenant, auditoría sin PII y múltiples pendientes simultáneas; `reservations-lifecycle.test.ts`: 7/7 cubriendo confirmación, confirmación duplicada, conflicto contra bloqueo manual y consecutivas, confirmaciones simultáneas, cancelación `pending`/`confirmed` y liberación de fechas, reprogramación válida y rollback ante conflicto, aislamiento multi-tenant y carrera `archiveUnit` vs `confirmReservation`).
@@ -165,13 +165,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 4 - Bloque 5A (Calendario Administrativo Visual) en rama `feat/entrega-4-availability-reservations`.
+Entrega Técnica 4 - Rediseño UX/UI del Calendario Administrativo (Opción A estilo Google Calendar, Bloque 5A) en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Implementada la ruta protegida `/dashboard/calendario` (`page.tsx`, `admin-calendar-view.tsx` y `src/modules/availability/calendar.ts`) con vista por unidades, navegación por meses, representación visual de medio día `[check_in, check_out)` para fechas consecutivas, diferenciación de disponible/reservado/bloqueado/fecha actual, leyenda de colores, diseño responsive móvil y escritorio, y cero exposición de PII.
+Rediseñado `/dashboard/calendario` (`AdminCalendarView`, `page.tsx`, `src/modules/availability/calendar.ts`) con grilla mensual tradicional de 7 columnas (Lunes a Domingo), casillas amplias y legibles, selector de unidad, barras verdes para reservas confirmadas, barras naranjas para bloqueos manuales, día actual destacado, navegación por meses y representación clara de `[check_in, check_out)` con entrada/salida el mismo día en escritorio, tableta y móvil.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (41/41), `npm run test:integration` (30/30) y `npm run test:e2e` (22/22).
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (42/42), `npm run test:integration` (30/30) y `npm run test:e2e` (22/22).
 
 ---
 

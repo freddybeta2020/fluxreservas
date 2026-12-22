@@ -1,12 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  buildMondayFirstMonthGrid,
   buildMonthDays,
   countOccupiedNightsInMonth,
   resolveDayCellState,
-  type ActiveOccupancyWindow,
+  resolveDayOccupancySegments,
+  type CalendarDayOccupancySegment,
   type CalendarMonthInfo,
-  type DayHalfStatus,
-} from "@/modules/availability";
+} from "@/modules/availability/calendar";
+import type { ActiveOccupancyWindow } from "@/modules/availability/service";
 
 export interface CalendarUnitSummary {
   id: string;
@@ -22,19 +27,19 @@ interface AdminCalendarViewProps {
   currentMonthKey: string;
   monthInfo: CalendarMonthInfo;
   units: readonly CalendarUnitSummary[];
+  selectedUnitId: string | null;
   occupanciesByUnit: Record<string, ActiveOccupancyWindow[]>;
 }
 
-function getHalfColorClass(status: DayHalfStatus): string {
-  switch (status) {
-    case "reservation":
-      return "bg-teal-600";
-    case "manual_block":
-      return "bg-amber-500";
-    default:
-      return "bg-white";
-  }
-}
+const WEEKDAY_HEADERS = [
+  { full: "Lunes", short: "Lun" },
+  { full: "Martes", short: "Mar" },
+  { full: "Miércoles", short: "Mié" },
+  { full: "Jueves", short: "Jue" },
+  { full: "Viernes", short: "Vie" },
+  { full: "Sábado", short: "Sáb" },
+  { full: "Domingo", short: "Dom" },
+] as const;
 
 function formatShortDateEs(isoDate: string): string {
   const [, monthStr, dayStr] = isoDate.split("-");
@@ -56,69 +61,30 @@ function formatShortDateEs(isoDate: string): string {
   return `${Number(dayStr)} ${monthNames[monthIdx] ?? monthStr}`;
 }
 
-function DaySplitCell({
-  morning,
-  night,
-  isTurnover,
-  isToday,
-  dayNumber,
-  ariaLabel,
-  compact = false,
-}: {
-  morning: DayHalfStatus;
-  night: DayHalfStatus;
-  isTurnover: boolean;
-  isToday: boolean;
-  dayNumber: number;
-  ariaLabel: string;
-  compact?: boolean;
-}) {
-  const hasAnyOccupancy = morning !== "available" || night !== "available";
-  const textColor =
-    morning !== "available" && night !== "available"
-      ? "text-white"
-      : "text-slate-800";
+function getSegmentClasses(seg: CalendarDayOccupancySegment): string {
+  if (seg.occupancyType === "reservation") {
+    if (seg.role === "checkout") {
+      return "border border-dashed border-emerald-400 bg-emerald-50 text-emerald-900 rounded-l-md rounded-r-sm";
+    }
+    if (seg.role === "checkin") {
+      return "bg-emerald-600 text-white rounded-l-md rounded-r-none";
+    }
+    return "bg-emerald-600 text-white rounded-none";
+  }
 
-  return (
-    <div
-      role="img"
-      aria-label={ariaLabel}
-      title={ariaLabel}
-      className={`relative flex items-center justify-center overflow-hidden rounded-md border ${
-        compact ? "h-9 text-xs" : "h-9 w-full min-w-[28px] text-[11px]"
-      } font-semibold transition ${
-        isToday
-          ? "border-indigo-600 ring-2 ring-indigo-500/40"
-          : hasAnyOccupancy
-            ? "border-slate-300"
-            : "border-slate-200"
-      }`}
-    >
-      <span
-        aria-hidden="true"
-        className={`absolute inset-y-0 left-0 w-1/2 ${getHalfColorClass(morning)}`}
-      />
-      <span
-        aria-hidden="true"
-        className={`absolute inset-y-0 right-0 w-1/2 ${getHalfColorClass(night)}`}
-      />
-      {isTurnover ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-white/95"
-        />
-      ) : null}
-      <span
-        className={`relative z-10 rounded px-1 ${
-          morning !== night && hasAnyOccupancy
-            ? "bg-white/85 text-slate-900 shadow-xs"
-            : textColor
-        }`}
-      >
-        {dayNumber}
-      </span>
-    </div>
-  );
+  if (seg.role === "checkout") {
+    return "border border-dashed border-orange-400 bg-orange-50 text-orange-900 rounded-l-md rounded-r-sm";
+  }
+  if (seg.role === "checkin") {
+    return "bg-orange-500 text-white rounded-l-md rounded-r-none";
+  }
+  return "bg-orange-500 text-white rounded-none";
+}
+
+function getSegmentShortMobileLabel(seg: CalendarDayOccupancySegment): string {
+  if (seg.role === "checkout") return "Sal";
+  if (seg.role === "checkin") return "Ent";
+  return seg.occupancyType === "reservation" ? "Res" : "Bloq";
 }
 
 export function AdminCalendarView({
@@ -128,168 +94,243 @@ export function AdminCalendarView({
   currentMonthKey,
   monthInfo,
   units,
+  selectedUnitId,
   occupanciesByUnit,
 }: AdminCalendarViewProps) {
+  const router = useRouter();
+
+  const selectedUnit =
+    units.find((u) => u.id === selectedUnitId) ?? units[0] ?? null;
+  const activeOccupancies = selectedUnit
+    ? (occupanciesByUnit[selectedUnit.id] ?? [])
+    : [];
+
   const days = buildMonthDays(monthInfo.year, monthInfo.month, todayIso);
-  const firstDayOffset = new Date(
-    Date.UTC(monthInfo.year, monthInfo.month - 1, 1)
-  ).getUTCDay();
-
-  const unitStats = units.map((unit) => {
-    const unitOccupancies = occupanciesByUnit[unit.id] ?? [];
-    const counts = countOccupiedNightsInMonth(days, unitOccupancies);
-    return {
-      unit,
-      occupancies: unitOccupancies,
-      ...counts,
-    };
-  });
-
-  const totalReservedNights = unitStats.reduce(
-    (sum, item) => sum + item.reservedNights,
-    0
-  );
-  const totalBlockedNights = unitStats.reduce(
-    (sum, item) => sum + item.blockedNights,
-    0
+  const gridSlots = buildMondayFirstMonthGrid(
+    monthInfo.year,
+    monthInfo.month,
+    todayIso
   );
 
-  const activeUnitsCount = units.filter((u) => u.status === "active").length;
-  const totalPossibleNights = Math.max(activeUnitsCount * days.length, 0);
+  const { reservedNights, blockedNights } = selectedUnit
+    ? countOccupiedNightsInMonth(days, activeOccupancies)
+    : { reservedNights: 0, blockedNights: 0 };
+
+  const availableNights = Math.max(
+    days.length - reservedNights - blockedNights,
+    0
+  );
   const occupancyRate =
-    totalPossibleNights > 0
-      ? Math.round(
-          ((totalReservedNights + totalBlockedNights) / totalPossibleNights) * 100
-        )
+    days.length > 0
+      ? Math.round(((reservedNights + blockedNights) / days.length) * 100)
       : 0;
+
+  const buildCalendarHref = (monthKey: string, unitId?: string | null) => {
+    const params = new URLSearchParams();
+    params.set("month", monthKey);
+    if (unitId) {
+      params.set("unit", unitId);
+    }
+    return `/dashboard/calendario?${params.toString()}`;
+  };
 
   return (
     <div className="space-y-6">
-      {/* Encabezado y navegación por meses */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Barra superior estilo Google Calendar */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Disponibilidad por unidades
+              Calendario mensual por unidad
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Calendario de disponibilidad
+              {monthInfo.monthLabel}
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-600">
               {propertyName} · Zona horaria{" "}
-              <span className="font-medium text-slate-800">{timezone}</span> · Hoy{" "}
+              <span className="font-medium text-slate-800">{timezone}</span> ·
+              Hoy{" "}
               <span className="font-medium text-slate-800">
                 {formatShortDateEs(todayIso)}
               </span>
             </p>
           </div>
 
-          <nav
-            aria-label="Navegación de meses del calendario"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <Link
-              href={`/dashboard/calendario?month=${monthInfo.prevMonthKey}`}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-            >
-              ← Mes anterior
-            </Link>
-            <span className="rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-semibold text-slate-900">
-              {monthInfo.monthLabel}
-            </span>
-            <Link
-              href={`/dashboard/calendario?month=${monthInfo.nextMonthKey}`}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-            >
-              Mes siguiente →
-            </Link>
-            {monthInfo.monthKey !== currentMonthKey ? (
-              <Link
-                href={`/dashboard/calendario?month=${currentMonthKey}`}
-                className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-              >
-                Ir a hoy
-              </Link>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            {/* Selector de unidad */}
+            {units.length > 0 && selectedUnit ? (
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="calendar-unit-select"
+                  className="text-xs font-semibold uppercase tracking-wide text-slate-600"
+                >
+                  Unidad:
+                </label>
+                <select
+                  id="calendar-unit-select"
+                  value={selectedUnit.id}
+                  onChange={(event) => {
+                    router.push(
+                      buildCalendarHref(monthInfo.monthKey, event.target.value)
+                    );
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                >
+                  {units.map((unit) => (
+                    <option key={unit.id} value={unit.id}>
+                      {unit.name} (Cap. {unit.capacity}
+                      {unit.status !== "active"
+                        ? ` · ${unit.status === "maintenance" ? "Mantenimiento" : "Inactiva"}`
+                        : ""}
+                      )
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : null}
-          </nav>
+
+            {/* Navegación por meses */}
+            <nav
+              aria-label="Navegación de meses del calendario"
+              className="flex flex-wrap items-center gap-2"
+            >
+              <Link
+                href={buildCalendarHref(
+                  monthInfo.prevMonthKey,
+                  selectedUnit?.id
+                )}
+                aria-label="Mes anterior"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              >
+                ← Anterior
+              </Link>
+              <Link
+                href={buildCalendarHref(currentMonthKey, selectedUnit?.id)}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ${
+                  monthInfo.monthKey === currentMonthKey
+                    ? "bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-200"
+                    : "bg-teal-700 text-white hover:bg-teal-800"
+                }`}
+              >
+                Hoy
+              </Link>
+              <Link
+                href={buildCalendarHref(
+                  monthInfo.nextMonthKey,
+                  selectedUnit?.id
+                )}
+                aria-label="Mes siguiente"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              >
+                Siguiente →
+              </Link>
+            </nav>
+          </div>
         </div>
 
-        {/* Resumen del mes */}
-        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Unidades activas
-            </dt>
-            <dd className="mt-1 text-lg font-bold text-slate-900">
-              {activeUnitsCount} / {units.length}
-            </dd>
+        {/* Pestañas rápidas de unidades cuando hay varias */}
+        {units.length > 1 && units.length <= 6 && selectedUnit ? (
+          <div
+            aria-label="Acceso rápido por unidad"
+            className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4"
+          >
+            {units.map((unit) => {
+              const isSelected = unit.id === selectedUnit.id;
+              return (
+                <Link
+                  key={unit.id}
+                  href={buildCalendarHref(monthInfo.monthKey, unit.id)}
+                  aria-current={isSelected ? "true" : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                    isSelected
+                      ? "bg-teal-700 text-white"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`}
+                >
+                  <span>{unit.name}</span>
+                  {unit.status !== "active" ? (
+                    <span className="opacity-80">
+                      ({unit.status === "maintenance" ? "Mant." : "Inact."})
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
           </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Noches reservadas
-            </dt>
-            <dd className="mt-1 text-lg font-bold text-teal-700">
-              {totalReservedNights}
-            </dd>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Bloqueos manuales
-            </dt>
-            <dd className="mt-1 text-lg font-bold text-amber-600">
-              {totalBlockedNights}
-            </dd>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Ocupación del mes
-            </dt>
-            <dd className="mt-1 text-lg font-bold text-slate-900">
-              {occupancyRate}%
-            </dd>
-          </div>
-        </dl>
+        ) : null}
 
-        {/* Leyenda de colores y regla [check_in, check_out) */}
+        {/* Métricas de la unidad seleccionada */}
+        {selectedUnit ? (
+          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Noches disponibles
+              </dt>
+              <dd className="mt-1 text-lg font-bold text-slate-900">
+                {availableNights}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Reservas confirmadas
+              </dt>
+              <dd className="mt-1 text-lg font-bold text-emerald-700">
+                {reservedNights} noches
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Bloqueos manuales
+              </dt>
+              <dd className="mt-1 text-lg font-bold text-orange-600">
+                {blockedNights} noches
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Ocupación del mes
+              </dt>
+              <dd className="mt-1 text-lg font-bold text-slate-900">
+                {occupancyRate}%
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+
+        {/* Leyenda clara de colores e intervalo [check_in, check_out) */}
         <div
           aria-label="Leyenda del calendario"
-          className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-700"
+          className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-700"
         >
           <span className="inline-flex items-center gap-2 font-medium">
-            <span className="h-3.5 w-3.5 rounded border border-slate-300 bg-white" />
-            Disponible
+            <span className="h-3 w-5 rounded bg-emerald-600" />
+            Reserva confirmada
           </span>
           <span className="inline-flex items-center gap-2 font-medium">
-            <span className="h-3.5 w-3.5 rounded bg-teal-600" />
-            Reservado (confirmada)
+            <span className="h-3 w-5 rounded border border-dashed border-emerald-400 bg-emerald-50" />
+            Salida de reserva (disponible para nueva entrada)
           </span>
           <span className="inline-flex items-center gap-2 font-medium">
-            <span className="h-3.5 w-3.5 rounded bg-amber-500" />
+            <span className="h-3 w-5 rounded bg-orange-500" />
             Bloqueo manual
           </span>
           <span className="inline-flex items-center gap-2 font-medium">
-            <span className="relative h-3.5 w-5 overflow-hidden rounded border border-slate-300 bg-white">
-              <span className="absolute inset-y-0 left-0 w-1/2 bg-teal-600" />
-              <span className="absolute inset-y-0 right-0 w-1/2 bg-teal-600/35" />
-              <span className="absolute inset-y-0 left-1/2 w-[1.5px] -translate-x-1/2 bg-white" />
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-teal-700 text-[10px] font-bold text-white">
+              H
             </span>
-            Salida (izq.) / Entrada (der.) en el mismo día
-          </span>
-          <span className="inline-flex items-center gap-2 font-medium">
-            <span className="h-3.5 w-3.5 rounded border-2 border-indigo-600 bg-white" />
-            Fecha actual
+            Día actual
           </span>
         </div>
       </section>
 
-      {units.length === 0 ? (
+      {!selectedUnit ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-10">
           <h2 className="text-lg font-semibold text-slate-900">
             Aún no tienes unidades creadas
           </h2>
           <p className="mt-2 text-sm text-slate-600">
-            Crea al menos una unidad reservable para visualizar su disponibilidad
-            en el calendario.
+            Crea al menos una unidad reservable para visualizar su calendario
+            mensual de disponibilidad.
           </p>
           <div className="mt-5">
             <Link
@@ -302,188 +343,136 @@ export function AdminCalendarView({
         </section>
       ) : (
         <>
-          {/* Vista escritorio / tablet: matriz por unidades y días */}
+          {/* Calendario mensual tradicional (7 columnas: Lunes a Domingo) */}
           <section
-            aria-label="Matriz de disponibilidad por unidad"
-            className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block"
+            aria-label={`Calendario mensual de ${selectedUnit.name}`}
+            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
           >
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50">
-                    <th
-                      scope="col"
-                      className="sticky left-0 z-20 min-w-[200px] border-r border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600"
-                    >
-                      Unidad
-                    </th>
-                    {days.map((day) => (
-                      <th
-                        key={day.date}
-                        scope="col"
-                        className={`min-w-[34px] px-1 py-2 text-center text-[11px] font-medium ${
+            {/* Cabecera Lunes a Domingo */}
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+              {WEEKDAY_HEADERS.map((dayHeader) => (
+                <div
+                  key={dayHeader.full}
+                  className="border-r border-slate-200 px-1.5 py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-slate-600 last:border-r-0 sm:px-3"
+                >
+                  <span className="hidden sm:inline">{dayHeader.full}</span>
+                  <span className="sm:hidden">{dayHeader.short}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Celdas del mes */}
+            <div className="grid grid-cols-7">
+              {gridSlots.map((slot, index) => {
+                if (!slot.day) {
+                  return (
+                    <div
+                      key={`empty-${index}`}
+                      aria-hidden="true"
+                      className="min-h-[76px] border-b border-r border-slate-200 bg-slate-50/60 last:border-r-0 sm:min-h-[112px] lg:min-h-[124px]"
+                    />
+                  );
+                }
+
+                const day = slot.day;
+                const segments = resolveDayOccupancySegments(
+                  day.date,
+                  activeOccupancies
+                );
+                const cellState = resolveDayCellState(
+                  day.date,
+                  activeOccupancies
+                );
+
+                return (
+                  <div
+                    key={day.date}
+                    aria-label={`${selectedUnit.name} · ${cellState.ariaLabel}`}
+                    className={`relative flex min-h-[76px] flex-col justify-between border-b border-r border-slate-200 p-1 sm:min-h-[112px] sm:p-2 lg:min-h-[124px] ${
+                      day.isToday
+                        ? "bg-teal-50/40 ring-2 ring-inset ring-teal-600"
+                        : day.isWeekend
+                          ? "bg-slate-50/40"
+                          : "bg-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold sm:h-7 sm:w-7 sm:text-sm ${
                           day.isToday
-                            ? "bg-indigo-50 text-indigo-700"
-                            : day.isWeekend
-                              ? "bg-slate-100/80 text-slate-600"
-                              : "text-slate-500"
+                            ? "bg-teal-700 text-white"
+                            : "text-slate-800"
                         }`}
                       >
-                        <div className="leading-none">{day.weekdayShort}</div>
-                        <div className="mt-1 text-xs font-bold">
-                          {day.dayNumber}
-                        </div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {unitStats.map(({ unit, occupancies, reservedNights, blockedNights }) => (
-                    <tr key={unit.id} className="hover:bg-slate-50/50">
-                      <th
-                        scope="row"
-                        className="sticky left-0 z-10 border-r border-slate-200 bg-white px-4 py-3 align-middle"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-semibold text-slate-900">
-                            {unit.name}
+                        {day.dayNumber}
+                      </span>
+                      {day.isToday ? (
+                        <span className="hidden rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-800 sm:inline-block">
+                          Hoy
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {/* Barras de reservas confirmadas (verdes) y bloqueos manuales (naranjas) */}
+                    <div className="mt-1.5 flex flex-col gap-1">
+                      {segments.map((seg) => (
+                        <div
+                          key={`${day.date}-${seg.occupancyId}-${seg.role}`}
+                          title={`${seg.label}: ${formatShortDateEs(seg.startDate)} → ${formatShortDateEs(seg.endDate)}`}
+                          className={`truncate px-1 py-0.5 text-[10px] font-semibold leading-tight sm:px-2 sm:py-1 sm:text-xs ${getSegmentClasses(seg)}`}
+                        >
+                          <span className="hidden sm:inline">{seg.label}</span>
+                          <span className="sm:hidden">
+                            {getSegmentShortMobileLabel(seg)}
                           </span>
-                          {unit.status !== "active" ? (
-                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                              {unit.status === "maintenance" ? "Mantenimiento" : "Inactiva"}
-                            </span>
-                          ) : null}
                         </div>
-                        <p className="mt-0.5 text-xs font-normal text-slate-500">
-                          Cap. {unit.capacity} ·{" "}
-                          {reservedNights + blockedNights === 0
-                            ? "Sin ocupaciones"
-                            : `${reservedNights} res. / ${blockedNights} bloq.`}
-                        </p>
-                      </th>
-                      {days.map((day) => {
-                        const cell = resolveDayCellState(day.date, occupancies);
-                        return (
-                          <td
-                            key={day.date}
-                            className={`px-0.5 py-2 ${
-                              day.isToday
-                                ? "bg-indigo-50/40"
-                                : day.isWeekend
-                                  ? "bg-slate-50/60"
-                                  : ""
-                            }`}
-                          >
-                            <DaySplitCell
-                              morning={cell.morning}
-                              night={cell.night}
-                              isTurnover={cell.isTurnover}
-                              isToday={day.isToday}
-                              dayNumber={day.dayNumber}
-                              ariaLabel={`${unit.name} · ${cell.ariaLabel}`}
-                            />
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
-          {/* Vista móvil: tarjetas por unidad con grilla mensual de 7 columnas */}
+          {/* Resumen cronológico en móvil para lectura rápida sin ambigüedad */}
           <section
-            aria-label="Calendario por unidad para móvil"
-            className="space-y-4 md:hidden"
+            aria-label={`Detalle de ocupaciones de ${selectedUnit.name}`}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:hidden"
           >
-            {unitStats.map(({ unit, occupancies, reservedNights, blockedNights }) => (
-              <article
-                key={unit.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900">
-                      {unit.name}
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Capacidad {unit.capacity} ·{" "}
-                      {reservedNights + blockedNights === 0
-                        ? "Sin ocupaciones este mes"
-                        : `${reservedNights} noches reservadas · ${blockedNights} bloqueadas`}
-                    </p>
-                  </div>
-                  {unit.status !== "active" ? (
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                      {unit.status === "maintenance" ? "Mantenimiento" : "Inactiva"}
+            <h2 className="text-sm font-bold text-slate-900">
+              Ocupaciones del mes · {selectedUnit.name}
+            </h2>
+            {activeOccupancies.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-600">
+                Sin ocupaciones registradas en este mes. Todas las noches
+                están disponibles.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2 text-xs">
+                {activeOccupancies.map((occ) => (
+                  <li
+                    key={occ.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
+                  >
+                    <span className="font-medium text-slate-800">
+                      {formatShortDateEs(occ.startDate)} →{" "}
+                      {formatShortDateEs(occ.endDate)}
                     </span>
-                  ) : (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                      Activa
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                        occ.occupancyType === "reservation"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-orange-100 text-orange-800"
+                      }`}
+                    >
+                      {occ.occupancyType === "reservation"
+                        ? "Reserva confirmada"
+                        : "Bloqueo manual"}
                     </span>
-                  )}
-                </div>
-
-                <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-500">
-                  <span>Dom</span>
-                  <span>Lun</span>
-                  <span>Mar</span>
-                  <span>Mié</span>
-                  <span>Jue</span>
-                  <span>Vie</span>
-                  <span>Sáb</span>
-                </div>
-
-                <div className="mt-1.5 grid grid-cols-7 gap-1">
-                  {Array.from({ length: firstDayOffset }).map((_, idx) => (
-                    <div key={`empty-${unit.id}-${idx}`} aria-hidden="true" />
-                  ))}
-                  {days.map((day) => {
-                    const cell = resolveDayCellState(day.date, occupancies);
-                    return (
-                      <DaySplitCell
-                        key={day.date}
-                        morning={cell.morning}
-                        night={cell.night}
-                        isTurnover={cell.isTurnover}
-                        isToday={day.isToday}
-                        dayNumber={day.dayNumber}
-                        ariaLabel={`${unit.name} · ${cell.ariaLabel}`}
-                        compact
-                      />
-                    );
-                  })}
-                </div>
-
-                {occupancies.length > 0 ? (
-                  <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                    {occupancies.map((occ) => (
-                      <li
-                        key={occ.id}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <span>
-                          {formatShortDateEs(occ.startDate)} →{" "}
-                          {formatShortDateEs(occ.endDate)}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-medium ${
-                            occ.occupancyType === "reservation"
-                              ? "bg-teal-50 text-teal-800"
-                              : "bg-amber-50 text-amber-800"
-                          }`}
-                        >
-                          {occ.occupancyType === "reservation"
-                            ? "Reserva"
-                            : "Bloqueo"}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </article>
-            ))}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </>
       )}
