@@ -109,7 +109,7 @@ Pruebas de integración:
 Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 8 archivos, 32/32 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5 cubriendo bloqueos consecutivos, `23P01`, concurrencia simultánea y liberación; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2 cubriendo listado, filtros y bloqueos activos con aislamiento multi-tenant).
 
 Pruebas E2E (`npm run test:e2e`):
-24/24 aprobadas en escritorio y móvil (`20.4s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`.
+26/26 aprobadas en escritorio y móvil (`19.2s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`, y regresión de interacción real en React 19 del formulario de reservas (`tests/e2e/reservations-form-regression.spec.ts` con Server Actions simuladas).
 
 Pruebas end-to-end:
 Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 18.7s (`desktop-chromium` y `mobile-chromium`).

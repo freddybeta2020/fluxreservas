@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -283,6 +283,8 @@ export function ReservationsManager({
       : "border-slate-300";
 
   const handleCreateSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
     const validation = validateReservationFormDraft({
       unitId: draftUnitId,
       unitCapacity: selectedDraftUnit?.capacity,
@@ -298,7 +300,6 @@ export function ReservationsManager({
     });
 
     if (!validation.valid) {
-      event.preventDefault();
       setClientError(validation.error);
       setInvalidFields(validation.invalidFields);
       return;
@@ -306,6 +307,10 @@ export function ReservationsManager({
 
     setClientError(null);
     setInvalidFields([]);
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => {
+      createAction(formData);
+    });
   };
 
   const activeCreateError = clientError ?? createState?.error ?? null;
@@ -431,7 +436,6 @@ export function ReservationsManager({
           </div>
 
           <form
-            action={createAction}
             onSubmit={handleCreateSubmit}
             noValidate
             className="mt-4 space-y-4"
@@ -1010,21 +1014,23 @@ export function ReservationsManager({
 
                 {isPanelOpen && activePanel?.kind === "reschedule" ? (
                   <form
-                    action={rescheduleAction}
                     noValidate
                     onSubmit={(event) => {
-                      const fd = new FormData(event.currentTarget);
+                      event.preventDefault();
+                      const formData = new FormData(event.currentTarget);
                       const check = validateRescheduleDatesDraft(
-                        String(fd.get("checkIn") ?? ""),
-                        String(fd.get("checkOut") ?? ""),
+                        String(formData.get("checkIn") ?? ""),
+                        String(formData.get("checkOut") ?? ""),
                         todayIso
                       );
                       if (!check.valid) {
-                        event.preventDefault();
                         setRescheduleClientError(check.error);
                         return;
                       }
                       setRescheduleClientError(null);
+                      startTransition(() => {
+                        rescheduleAction(formData);
+                      });
                     }}
                     className="mt-3 space-y-2.5 rounded-lg border border-teal-200 bg-teal-50/50 p-3"
                   >
