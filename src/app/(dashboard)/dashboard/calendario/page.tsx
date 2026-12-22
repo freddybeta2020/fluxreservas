@@ -81,7 +81,7 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
     <div className="min-h-screen bg-slate-50">
       <DashboardHeader userName={user.name} userEmail={user.email} />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
         {!property ? (
           <section className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">

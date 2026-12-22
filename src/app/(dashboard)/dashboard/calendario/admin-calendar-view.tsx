@@ -135,9 +135,9 @@ export function AdminCalendarView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Barra superior estilo Google Calendar */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
@@ -232,7 +232,7 @@ export function AdminCalendarView({
         {units.length > 1 && units.length <= 6 && selectedUnit ? (
           <div
             aria-label="Acceso rápido por unidad"
-            className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4"
+            className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3"
           >
             {units.map((unit) => {
               const isSelected = unit.id === selectedUnit.id;
@@ -259,38 +259,38 @@ export function AdminCalendarView({
           </div>
         ) : null}
 
-        {/* Métricas de la unidad seleccionada */}
+        {/* Métricas compactas de la unidad seleccionada */}
         {selectedUnit ? (
-          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          <dl className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Noches disponibles
               </dt>
-              <dd className="mt-1 text-lg font-bold text-slate-900">
+              <dd className="mt-0.5 text-base font-bold text-slate-900">
                 {availableNights}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Reservas confirmadas
               </dt>
-              <dd className="mt-1 text-lg font-bold text-emerald-700">
+              <dd className="mt-0.5 text-base font-bold text-emerald-700">
                 {reservedNights} noches
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Bloqueos manuales
               </dt>
-              <dd className="mt-1 text-lg font-bold text-orange-600">
+              <dd className="mt-0.5 text-base font-bold text-orange-600">
                 {blockedNights} noches
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Ocupación del mes
               </dt>
-              <dd className="mt-1 text-lg font-bold text-slate-900">
+              <dd className="mt-0.5 text-base font-bold text-slate-900">
                 {occupancyRate}%
               </dd>
             </div>
@@ -300,7 +300,7 @@ export function AdminCalendarView({
         {/* Leyenda clara de colores e intervalo [check_in, check_out) */}
         <div
           aria-label="Leyenda del calendario"
-          className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-700"
+          className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-700 sm:text-xs"
         >
           <span className="inline-flex items-center gap-2 font-medium">
             <span className="h-3 w-5 rounded bg-emerald-600" />
@@ -353,7 +353,7 @@ export function AdminCalendarView({
               {WEEKDAY_HEADERS.map((dayHeader) => (
                 <div
                   key={dayHeader.full}
-                  className="border-r border-slate-200 px-1.5 py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-slate-600 last:border-r-0 sm:px-3"
+                  className="border-r border-slate-200 px-1.5 py-2 text-center text-xs font-semibold uppercase tracking-wider text-slate-600 last:border-r-0 sm:px-2.5"
                 >
                   <span className="hidden sm:inline">{dayHeader.full}</span>
                   <span className="sm:hidden">{dayHeader.short}</span>
@@ -361,7 +361,7 @@ export function AdminCalendarView({
               ))}
             </div>
 
-            {/* Celdas del mes */}
+            {/* Celdas compactas del mes */}
             <div className="grid grid-cols-7">
               {gridSlots.map((slot, index) => {
                 if (!slot.day) {
@@ -369,7 +369,7 @@ export function AdminCalendarView({
                     <div
                       key={`empty-${index}`}
                       aria-hidden="true"
-                      className="min-h-[76px] border-b border-r border-slate-200 bg-slate-50/60 last:border-r-0 sm:min-h-[112px] lg:min-h-[124px]"
+                      className="min-h-[56px] border-b border-r border-slate-200 bg-slate-50/60 last:border-r-0 sm:min-h-[72px] lg:min-h-[80px]"
                     />
                   );
                 }
@@ -388,7 +388,7 @@ export function AdminCalendarView({
                   <div
                     key={day.date}
                     aria-label={`${selectedUnit.name} · ${cellState.ariaLabel}`}
-                    className={`relative flex min-h-[76px] flex-col justify-between border-b border-r border-slate-200 p-1 sm:min-h-[112px] sm:p-2 lg:min-h-[124px] ${
+                    className={`relative flex min-h-[56px] flex-col justify-between border-b border-r border-slate-200 p-1 sm:min-h-[72px] sm:p-1.5 lg:min-h-[80px] ${
                       day.isToday
                         ? "bg-teal-50/40 ring-2 ring-inset ring-teal-600"
                         : day.isWeekend
@@ -398,7 +398,7 @@ export function AdminCalendarView({
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold sm:h-7 sm:w-7 sm:text-sm ${
+                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold sm:h-6 sm:w-6 sm:text-xs ${
                           day.isToday
                             ? "bg-teal-700 text-white"
                             : "text-slate-800"
@@ -407,19 +407,19 @@ export function AdminCalendarView({
                         {day.dayNumber}
                       </span>
                       {day.isToday ? (
-                        <span className="hidden rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-800 sm:inline-block">
+                        <span className="hidden rounded-full bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-800 sm:inline-block">
                           Hoy
                         </span>
                       ) : null}
                     </div>
 
                     {/* Barras de reservas confirmadas (verdes) y bloqueos manuales (naranjas) */}
-                    <div className="mt-1.5 flex flex-col gap-1">
+                    <div className="mt-1 flex flex-col gap-0.5">
                       {segments.map((seg) => (
                         <div
                           key={`${day.date}-${seg.occupancyId}-${seg.role}`}
                           title={`${seg.label}: ${formatShortDateEs(seg.startDate)} → ${formatShortDateEs(seg.endDate)}`}
-                          className={`truncate px-1 py-0.5 text-[10px] font-semibold leading-tight sm:px-2 sm:py-1 sm:text-xs ${getSegmentClasses(seg)}`}
+                          className={`truncate px-1 py-0.5 text-[10px] font-semibold leading-tight sm:px-1.5 sm:text-[11px] ${getSegmentClasses(seg)}`}
                         >
                           <span className="hidden sm:inline">{seg.label}</span>
                           <span className="sm:hidden">
