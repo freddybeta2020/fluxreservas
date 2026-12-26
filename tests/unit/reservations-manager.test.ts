@@ -117,6 +117,7 @@ describe("Interfaz de gestión administrativa de reservas (Bloque 5B)", () => {
     expect(html).toContain("2027-01-15");
     expect(html).toContain("2027-01-18");
     expect(html).toContain("3 noches");
-    expect(html).toContain("Guardar como pendiente");
+    expect(html).toContain('data-hydrated="false"');
+    expect(html).toContain("Preparando...");
   });
 });

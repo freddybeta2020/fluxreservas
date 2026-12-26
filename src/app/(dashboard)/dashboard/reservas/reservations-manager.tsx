@@ -1,6 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useMemo, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -105,6 +111,11 @@ export function ReservationsManager({
   initialCreateDraft,
 }: ReservationsManagerProps) {
   const router = useRouter();
+  const isHydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const activeUnits = useMemo(
     () => units.filter((u) => u.status === "active"),
     [units]
@@ -436,8 +447,10 @@ export function ReservationsManager({
           </div>
 
           <form
+            method="post"
             onSubmit={handleCreateSubmit}
             noValidate
+            data-hydrated={isHydrated ? "true" : "false"}
             className="mt-4 space-y-4"
           >
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -723,10 +736,14 @@ export function ReservationsManager({
               </button>
               <button
                 type="submit"
-                disabled={isCreating || draftExceedsCapacity}
+                disabled={!isHydrated || isCreating || draftExceedsCapacity}
                 className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isCreating ? "Guardando..." : "Guardar como pendiente"}
+                {!isHydrated
+                  ? "Preparando..."
+                  : isCreating
+                    ? "Guardando..."
+                    : "Guardar como pendiente"}
               </button>
             </div>
           </form>
@@ -1003,7 +1020,7 @@ export function ReservationsManager({
                       </button>
                       <button
                         type="submit"
-                        disabled={isConfirming}
+                        disabled={!isHydrated || isConfirming}
                         className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                       >
                         {isConfirming ? "Confirmando..." : "Confirmar reserva"}
@@ -1014,7 +1031,9 @@ export function ReservationsManager({
 
                 {isPanelOpen && activePanel?.kind === "reschedule" ? (
                   <form
+                    method="post"
                     noValidate
+                    data-hydrated={isHydrated ? "true" : "false"}
                     onSubmit={(event) => {
                       event.preventDefault();
                       const formData = new FormData(event.currentTarget);
@@ -1110,7 +1129,7 @@ export function ReservationsManager({
                       </button>
                       <button
                         type="submit"
-                        disabled={isRescheduling}
+                        disabled={!isHydrated || isRescheduling}
                         className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                       >
                         {isRescheduling ? "Reprogramando..." : "Guardar nuevas fechas"}
@@ -1157,7 +1176,7 @@ export function ReservationsManager({
                       </button>
                       <button
                         type="submit"
-                        disabled={isCancelling}
+                        disabled={!isHydrated || isCancelling}
                         className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                       >
                         {isCancelling ? "Cancelando..." : "Sí, cancelar reserva"}

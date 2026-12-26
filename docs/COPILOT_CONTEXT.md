@@ -37,7 +37,7 @@
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, correcciones **`f0bc998`**, **`cab505a`** y corrección definitiva React 19 en commit actual sobre esta rama.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, correcciones **`f0bc998`**, **`cab505a`**, **`be06296`** y control de hidratación + E2E real autenticado en commit actual sobre esta rama.
 - Entrega 4 aún no se ha fusionado a `main`.
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
@@ -48,7 +48,7 @@ Bloque 5B (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run test:unit`: **51/51 pruebas aprobadas** en 10 archivos (`reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5).
 - `npx dotenv run -f .env.local -- npm run test:integration`: **32/32 pruebas aprobadas** en 8 archivos contra Supabase PostgreSQL (`reservations-queries.test.ts`: 2/2).
 - `npm run build`: **APROBADO**.
-- `npm run test:e2e`: **26/26 pruebas aprobadas** en escritorio y móvil (`19.2s`), incluyendo prueba de interacción real en React 19 (`reservations-form-regression.spec.ts` con Server Actions simuladas) e inspección visual de `ReservationsManager` y `AdminCalendarView` en `320, 375, 390, 768, 1024 y 1440 px` con `overflow=false`.
+- `npm run test:e2e`: **28/28 pruebas aprobadas** en escritorio y móvil (`40.0s`), incluyendo prueba E2E real autenticada contra Next.js + Supabase Auth + PostgreSQL (`reservations-real-e2e.spec.ts`) e inspección visual de `ReservationsManager` y `AdminCalendarView` en `320, 375, 390, 768, 1024 y 1440 px` con `overflow=false`.
 
 ## 6. Riesgos y verificaciones pendientes
 - Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en producción/runtime en lugar de rol privilegiado; pruebas E2E autenticadas con sesión real de Supabase y respaldo/restauración.
