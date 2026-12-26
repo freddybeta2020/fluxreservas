@@ -6,3 +6,4 @@ export {
   withTenantContext,
   type TenantTransaction,
 } from "./context";
+export { isPostgresExclusionViolation } from "./errors";

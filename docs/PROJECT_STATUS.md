@@ -46,7 +46,14 @@ de la aplicación.
 - [x] Entrega Técnica 0.1: Configuración de Vitest (cobertura v8), Playwright (desktop y móvil), GitHub Actions CI para Pull Requests, refuerzo de `.gitignore` y corrección de `src/app/icon.svg`.
 - [x] Entrega Técnica 1: Migración SQL `0001_init.sql` aplicada en Supabase, esquema Drizzle ORM, `withTenantContext` (`SET LOCAL`), `.env.example` y pruebas unitarias (`11/11`) e integración RLS/GiST (`6/6`) verificadas contra PostgreSQL real.
 - [x] Entrega Técnica 2: Autenticación con Supabase Auth SSR (`/login`, `/registro`, `/recuperar-contrasena`, `/auth/callback`), creación atómica de organización en `/onboarding`, `0002_user_memberships_fn.sql` (`get_user_organizations`), `/dashboard` protegido y pruebas unitarias (`20/20`).
-- [x] Entrega Técnica 3 (Correcciones P0/P1 aplicadas): Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` + validación de *magic bytes* JPEG/PNG/WebP), organización única por propietario (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria`, pruebas unitarias (`28/28`), integración (`12/12` contra Supabase) y E2E (`18/18`).
+- [x] Entrega Técnica 3: Gestión de alojamiento único (`DEC-011`), unidades con límite transaccional `max_units = 2`, galería en Supabase Storage (`0003_storage_bucket.sql` + validación de *magic bytes* JPEG/PNG/WebP), organización única por propietario (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), auditoría en `audit_logs`, vistas `/dashboard/alojamiento`, `/dashboard/unidades` y `/dashboard/galeria` (fusionada a `main` en `ab99a1d`).
+- [ ] Entrega Técnica 4 — Bloque 2 (Completado en rama `feat/entrega-4-availability-reservations`): Bloqueos manuales de disponibilidad (`createManualBlock`, `releaseManualBlock`, `createManualBlockAction`, `releaseManualBlockAction`) con `FOR UPDATE`, `EXCLUDE USING GiST` (`23P01`), RLS, auditoría y pruebas de concurrencia.
+- [ ] Entrega Técnica 4 — Bloque 3A (Completado en rama `feat/entrega-4-availability-reservations`): Creación de reservas manuales en estado `pending` (`createPendingReservation`, `createPendingReservationAction`) sin inserción en `UNIT_OCCUPANCY`, recálculo de `estimatedPrice` en servidor, validación de capacidad/fechas/zona horaria, `FOR UPDATE` sobre unidad, auditoría `reservation.created` sin PII y pruebas unitarias/integración.
+- [ ] Entrega Técnica 4 — Bloque 3B (Completado en rama `feat/entrega-4-availability-reservations`): Ciclo de vida de reservas (`confirmReservation`, `cancelReservation`, `rescheduleConfirmedReservation` y Server Actions protegidas) con orden consistente de bloqueos (`units` -> `reservations` -> `unit_occupancy`), `FOR UPDATE` en `archiveUnit`, manejo atómico de `EXCLUDE USING GiST` (`23P01`) con rollback transaccional, auditoría sin PII y pruebas de concurrencia.
+- [ ] Entrega Técnica 4 — Bloque 5A (Completado, rediseñado y optimizado responsive en rama `feat/entrega-4-availability-reservations`): Calendario administrativo visual estilo Google Calendar en `/dashboard/calendario` (`AdminCalendarView`, 7 columnas Lunes a Domingo, Mobile-First sin desbordamiento desde 320px, selector de unidad al 100% en móvil, barra compacta de navegación/métricas/leyenda, barras verdes y naranjas con entrada/salida el mismo día `[check_in, check_out)`).
+- [ ] Entrega Técnica 4 — Bloque 5B (Completado en rama `feat/entrega-4-availability-reservations`): Gestión administrativa de reservas (`/dashboard/reservas`) con filtros por estado/unidad/fecha, creación manual `pending` (`+ Nueva reserva`), confirmar, cancelar, reprogramar, detalles y bloqueo/liberación manual integrada desde `/dashboard/calendario` con selección de fechas/rangos.
+- [ ] Entrega Técnica 4 — Bloque 5C-1 (Completado en rama `feat/entrega-4-availability-reservations`): Edición segura de reservas (`validateUpdateReservationInput`, `updateReservation`, `updateReservationAction`) para estados `pending` y `confirmed` (rechaza `cancelled`) con bloqueo determinístico de unidades (`FOR UPDATE` ordenado por UUID anti-deadlock), actualización atómica de `unit_occupancy` con rollback `23P01` y auditoría `reservation.updated` sin PII.
+- [ ] Entrega Técnica 4 — Bloque 5C-2 (Completado en rama `feat/entrega-4-availability-reservations`): Interfaz de edición completa de reservas (`Editar` en filas `pending` y `confirmed`, nunca en `cancelled`) reutilizando `updateReservationAction` y selector visual inteligente de fechas reutilizable (`SmartDateRangePicker` con disponibilidad real vía `getUnitOccupanciesAction`, exclusión de ocupación propia en edición `confirmed`, respeto a `[check_in, check_out)` y reutilización del día de salida).
 
 ---
 
@@ -87,8 +94,8 @@ Prioridad media:
 | Organizaciones  | Implementado base/onboarding (Entrega 2) |
 | Alojamientos    | Implementado (Entrega 3) |
 | Unidades        | Implementado (Entrega 3) |
-| Reservas        | No iniciado |
-| Calendario      | No iniciado |
+| Reservas        | Completado en rama (pendiente merge) |
+| Calendario      | En progreso (Disponibilidad + Bloqueos manuales Bloques 1-2) |
 | Sitios públicos | No iniciado |
 | Administración  | No iniciado |
 | Suscripciones   | No iniciado |
@@ -98,10 +105,13 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 4 archivos de pruebas, 28 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8 incluyendo magic bytes y `isValidUuid`).
+Ejecutadas (`npm run test:unit`): 11 archivos de pruebas, 54 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 5/5; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5; `smart-date-picker.test.ts`: 2/2).
 
 Pruebas de integración:
-Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 3 archivos, 12/12 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3 cubriendo concurrencia de organización única, estado suspendido y acceso cruzado).
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`): 9 archivos, 36/36 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2; `reservations-update.test.ts`: 4/4 cubriendo edición `pending`/`confirmed`, rechazo `cancelled`, capacidad, cambio de unidad/fechas con rollback `23P01`, concurrencia cruzada sin deadlock, aislamiento multi-tenant y auditoría sin PII).
+
+Pruebas E2E (`npm run test:e2e`):
+30/30 aprobadas en escritorio y móvil (`50.2s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`, regresión de interacción en React 19 (`tests/e2e/reservations-form-regression.spec.ts`: edición libre de adultos/niños, validación inmediata de capacidad, bloqueo de acciones simultáneas, descarte con confirmación y anti-doble envío) y prueba E2E real autenticada contra Next.js + Supabase Auth + PostgreSQL (`tests/e2e/reservations-real-e2e.spec.ts`: hidratación, bloqueo sin GET, `POST` Server Action, creación, edición completa y persistencia tras recargar).
 
 Pruebas end-to-end:
 Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 18.7s (`desktop-chromium` y `mobile-chromium`).
@@ -158,13 +168,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Correcciones de seguridad P0 y P1 de la Entrega Técnica 3 en rama `feat/entrega-3-properties-units-media`.
+Entrega Técnica 4 - Ajustes finales UX Bloque 5C-2 en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Implementadas validaciones de *magic bytes* (`ALTO-01`), bloqueo de múltiples organizaciones con `FOR UPDATE` (`ALTO-02`), guard centralizado `requireActiveOwnerOrganization` (`ALTO-03`), visibilidad pública MVP (`MEDIO-01`), revalidación de `/dashboard/galeria` + retorno estructurado de `deleteMediaAction` (`MEDIO-02`) y manejo seguro de UUIDs inválidos (`BAJO-02`).
+Corregida la edición manual de adultos y niños en `+ Nueva reserva` y `Editar` (estado controlado en cadena sin reemplazo automático de campo vacío y bloqueo de negativos), añadida validación inmediata de capacidad (`"Esta unidad admite máximo X huéspedes."` con `role="alert"` y `aria-invalid`), bloqueo de acciones simultáneas incompatibles por fila, confirmación inline al descartar cambios sin guardar y prevención de doble envío.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (28/28), `npm run test:integration` (12/12 contra Supabase), `npm run test:e2e` (18/18 en 18.7s) y `npm audit --omit=dev` (0 vulnerabilidades).
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (54/54), `npm run test:integration -- --hookTimeout=30000` (36/36 contra Supabase PostgreSQL real), `npm run test:e2e` (30/30 en escritorio y móvil) e inspección visual responsive sin desbordamiento (`320, 375, 390, 768, 1024 y 1440 px`).
 
 ---
 

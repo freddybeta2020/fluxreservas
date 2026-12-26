@@ -274,20 +274,20 @@ export async function archiveUnit(
   const validUnitId = assertValidUuid(unitId, "unitId");
 
   return withTenantContext(validOrgId, async (tx) => {
-    const [existing] = await tx
-      .select({
-        id: units.id,
-        name: units.name,
-      })
-      .from(units)
-      .where(
-        and(
-          eq(units.id, validUnitId),
-          eq(units.organizationId, validOrgId),
-          isNull(units.deletedAt)
-        )
-      )
-      .limit(1);
+    const unitLockResult = await tx.execute(sql`
+      SELECT id, name
+      FROM units
+      WHERE id = ${validUnitId}::uuid
+        AND organization_id = ${validOrgId}::uuid
+        AND deleted_at IS NULL
+      FOR UPDATE
+    `);
+
+    const existingRows = unitLockResult as unknown as Array<{
+      id: string;
+      name: string;
+    }>;
+    const existing = existingRows[0];
 
     if (!existing) {
       return {
