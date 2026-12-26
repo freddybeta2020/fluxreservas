@@ -188,7 +188,7 @@ test.describe("E2E real autenticado: creación y persistencia de reservas en /da
     await page.getByLabel("Correo electrónico").fill(testEmail);
     await page.getByLabel("Contraseña").fill(testPassword);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
 
     // 2. Ir a /dashboard/reservas
     await page.goto("/dashboard/reservas");
@@ -235,7 +235,8 @@ test.describe("E2E real autenticado: creación y persistencia de reservas en /da
     await submitButton.click();
 
     await expect(page.getByRole("status")).toContainText(
-      "Reserva registrada en estado pendiente correctamente."
+      "Reserva registrada en estado pendiente correctamente.",
+      { timeout: 15000 }
     );
     expect(postActionRequests.length).toBeGreaterThanOrEqual(1);
     expect(getQueriesWithGuestData).toHaveLength(0);
@@ -249,6 +250,26 @@ test.describe("E2E real autenticado: creación y persistencia de reservas en /da
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "Cliente Prueba", level: 2 })
+    ).toBeVisible();
+
+    // 8. Bloque 5C-2: Editar reserva existente (nombre, niños y fechas) y verificar persistencia
+    await page.getByRole("button", { name: "Editar" }).click();
+    await page.locator('[id^="edit-guest-name-"]').fill("Cliente Editado");
+    await page.locator('[id^="edit-children-"]').fill("1");
+    await page.locator('[id^="edit-checkout-"]').fill("2026-12-31");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect(page.getByRole("status")).toContainText(
+      "Reserva actualizada correctamente.",
+      { timeout: 15000 }
+    );
+    await expect(
+      page.getByRole("heading", { name: "Cliente Editado", level: 2 })
+    ).toBeVisible();
+
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Cliente Editado", level: 2 })
     ).toBeVisible();
   });
 });

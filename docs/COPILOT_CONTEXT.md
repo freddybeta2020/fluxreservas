@@ -1,7 +1,7 @@
 # FluxReservas | Contexto de continuidad para Copilot
 
-**Actualizado:** 22 de diciembre de 2026  
-**Estado:** Documento de continuidad sincronizado tras completar el Bloque 5C-1 de la Entrega 4 en la rama `feat/entrega-4-availability-reservations`.
+**Actualizado:** 26 de diciembre de 2026  
+**Estado:** Documento de continuidad sincronizado tras completar el Bloque 5C-2 de la Entrega 4 en la rama `feat/entrega-4-availability-reservations`.
 
 ## 1. Identidad y objetivo
 - **Marca prevista:** FluxReservas (nombre técnico anterior: FluxBooking). Dominio `fluxreservas.com` considerado; compra no confirmada.
@@ -31,25 +31,26 @@
 | 4, Bloque 3A | Creación de reservas manuales `pending` implementada en rama de desarrollo |
 | 4, Bloque 3B | **Implementado y probado en rama**: confirmar, cancelar, reprogramar, orden `units -> reservations -> unit_occupancy` y `FOR UPDATE` en `archiveUnit` |
 | 4, Bloque 5A | **Implementado, rediseñado y probado en rama**: calendario mensual estilo Google Calendar `/dashboard/calendario` (Lun-Dom, selector de unidad, barras verdes/naranjas, `[check_in, check_out)`) |
-| 4, Bloque 5C-1 | **Implementado y probado en rama**: edición segura de reservas (`updateReservation`, `updateReservationAction`) con anti-deadlock y rollback `23P01` |
-| 4, Bloque 5C-2 | **Pendiente**: interfaz de edición de reservas y selector visual inteligente de fechas (`SmartDateRangePicker`) |
+| 4, Bloque 5C-1 | **Implementado y probado en rama**: edición segura de reservas (`updateReservation`, `updateReservationAction`) con anti-deadlock y rollback `23P01` (`9df1a65`) |
+| 4, Bloque 5C-2 | **Implementado y probado en rama**: interfaz de edición de reservas (`Editar` en `pending`/`confirmed`) y selector visual inteligente de fechas (`SmartDateRangePicker` con disponibilidad real y `getUnitOccupanciesAction`) |
 | 5 | **Planificado / Pendiente**: sitio público dinámico, calendario para visitantes, cotizador y WhatsApp |
 
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, correcciones **`f0bc998`**, **`cab505a`**, **`be06296`**, **`5060ab7`**; Bloque 5C-1 en commit actual sobre esta rama.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, correcciones **`f0bc998`**, **`cab505a`**, **`be06296`**, **`5060ab7`**; Bloque 5C-1: **`9df1a65`**; Bloque 5C-2 en commit actual sobre esta rama.
 - Entrega 4 aún no se ha fusionado a `main`.
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
 ## 5. Validaciones ejecutadas y resultados verificados
-Bloque 5C-1 (ejecutado tras los últimos cambios de código y pruebas):
+Bloque 5C-2 (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run typecheck`: **APROBADO**.
 - `npm run lint`: **APROBADO**.
-- `npm run test:unit`: **52/52 pruebas aprobadas** en 10 archivos (`reservations-validation.test.ts`: 5/5).
+- `npm run test:unit`: **54/54 pruebas aprobadas** en 11 archivos (`smart-date-picker.test.ts`: 2/2).
 - `npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`: **36/36 pruebas aprobadas** en 9 archivos contra Supabase PostgreSQL (`reservations-update.test.ts`: 4/4).
 - `npm run build`: **APROBADO**.
-- `npm run test:e2e`: **28/28** en el cierre de Bloque 5B (`5060ab7`, sin cambios de UI en Bloque 5C-1).
+- `npm run test:e2e`: **28/28 pruebas aprobadas** en escritorio y móvil (`46.8s`, incluyendo edición real en `reservations-real-e2e.spec.ts` y regresión en `reservations-form-regression.spec.ts`).
+- Inspección visual responsive de `Editar` + `SmartDateRangePicker`: **0 desbordamiento** en `320, 375, 390, 768, 1024 y 1440 px`.
 
 ## 6. Riesgos y verificaciones pendientes
 - Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en producción/runtime en lugar de rol privilegiado; pruebas E2E autenticadas con sesión real de Supabase y respaldo/restauración.
@@ -58,7 +59,7 @@ Bloque 5C-1 (ejecutado tras los últimos cambios de código y pruebas):
 - Mantener secretos `.env`, tokens y datos personales fuera del repositorio y de los informes.
 
 ## 7. Próximo paso recomendado
-Continuar con **Entrega 4, Bloque 5C-2** (interfaz de edición de reservas + `SmartDateRangePicker`) previa autorización de Fredy, antes de fusionar la Entrega 4 hacia `main`.
+Revisar la Pull Request de la **Entrega Técnica 4** en la rama `feat/entrega-4-availability-reservations` y autorizar su merge hacia `main` antes de iniciar la **Entrega Técnica 5** (sitio público dinámico, cotizador estimado y consultas por WhatsApp).
 
 ## 8. Método de trabajo
 1. Antigravity inspecciona documentación y rama antes de actuar.

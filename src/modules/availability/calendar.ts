@@ -353,3 +353,91 @@ export function countOccupiedNightsInMonth(
 
   return { reservedNights, blockedNights };
 }
+
+/**
+ * Indica si un día `dayIso` tiene la noche ocupada (no puede elegirse como `checkIn` en modo estricto).
+ * Un día que solo es `endDate` de otra reserva retorna `false` (permite entrada el mismo día de salida).
+ */
+export function isDateOccupiedForCheckIn(
+  dayIso: string,
+  occupancies: readonly ActiveOccupancyWindow[]
+): boolean {
+  return occupancies.some(
+    (occ) => occ.startDate <= dayIso && occ.endDate > dayIso
+  );
+}
+
+/**
+ * Retorna la fecha más cercana `occ.startDate > checkInIso` que limita la fecha máxima de `checkOut`
+ * para evitar cruzar ocupaciones existentes.
+ */
+export function getFirstOccupiedDateAfterCheckIn(
+  checkInIso: string,
+  occupancies: readonly ActiveOccupancyWindow[]
+): string | null {
+  let earliest: string | null = null;
+  for (const occ of occupancies) {
+    if (occ.startDate > checkInIso) {
+      if (earliest === null || occ.startDate < earliest) {
+        earliest = occ.startDate;
+      }
+    }
+  }
+  return earliest;
+}
+
+/**
+ * Indica si el intervalo semiabierto `[checkIn, checkOut)` se solapa con alguna ocupación activa.
+ */
+export function hasRangeOccupancyConflict(
+  checkIn: string,
+  checkOut: string,
+  occupancies: readonly ActiveOccupancyWindow[]
+): boolean {
+  if (!isValidIsoDate(checkIn) || !isValidIsoDate(checkOut) || checkOut <= checkIn) {
+    return false;
+  }
+  return occupancies.some(
+    (occ) => occ.startDate < checkOut && occ.endDate > checkIn
+  );
+}
+
+/**
+ * Determina si un día debe deshabilitarse en `SmartDateRangePicker` según fase de selección y modo estricto.
+ */
+export function isDayDisabledForPicker(params: {
+  dayIso: string;
+  todayIso: string;
+  occupancies: readonly ActiveOccupancyWindow[];
+  selectedCheckIn: string;
+  selectingPhase: "checkIn" | "checkOut";
+  strictAvailability: boolean;
+}): boolean {
+  if (params.dayIso < params.todayIso) {
+    return true;
+  }
+
+  if (params.selectingPhase === "checkIn") {
+    if (params.strictAvailability) {
+      return isDateOccupiedForCheckIn(params.dayIso, params.occupancies);
+    }
+    return false;
+  }
+
+  // Fase checkOut
+  if (!params.selectedCheckIn || params.dayIso <= params.selectedCheckIn) {
+    return true;
+  }
+
+  if (params.strictAvailability) {
+    const maxCheckOut = getFirstOccupiedDateAfterCheckIn(
+      params.selectedCheckIn,
+      params.occupancies
+    );
+    if (maxCheckOut !== null && params.dayIso > maxCheckOut) {
+      return true;
+    }
+  }
+
+  return false;
+}

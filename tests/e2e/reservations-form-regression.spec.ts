@@ -55,6 +55,26 @@ async function buildReservationsManagerBrowserBundle(): Promise<string> {
             export async function confirmReservationAction() { return { success: "ok" }; }
             export async function cancelReservationAction() { return { success: "ok" }; }
             export async function rescheduleConfirmedReservationAction() { return { success: "ok" }; }
+            export async function updateReservationAction() { return { success: "ok" }; }
+          `,
+          loader: "js",
+        })
+      );
+
+      build.onResolve(
+        { filter: /^@\/modules\/availability\/actions$/ },
+        () => ({
+          path: "availability-actions-stub",
+          namespace: "stub-ns",
+        })
+      );
+      build.onLoad(
+        { filter: /^availability-actions-stub$/, namespace: "stub-ns" },
+        () => ({
+          contents: `
+            export async function getUnitOccupanciesAction() {
+              return { ok: true, occupancies: [] };
+            }
           `,
           loader: "js",
         })

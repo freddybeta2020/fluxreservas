@@ -32,6 +32,7 @@ export {
 
 export {
   createManualBlockAction,
+  getUnitOccupanciesAction,
   releaseManualBlockAction,
   type AvailabilityActionState,
 } from "./actions";
@@ -40,6 +41,10 @@ export {
   buildMondayFirstMonthGrid,
   buildMonthDays,
   countOccupiedNightsInMonth,
+  getFirstOccupiedDateAfterCheckIn,
+  hasRangeOccupancyConflict,
+  isDateOccupiedForCheckIn,
+  isDayDisabledForPicker,
   parseCalendarMonthParam,
   resolveDayCellState,
   resolveDayOccupancySegments,

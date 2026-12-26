@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireAuthenticatedUser } from "@/modules/auth";
 import { requireActiveOwnerOrganization } from "@/modules/organizations";
-import { createManualBlock, releaseManualBlock } from "./service";
+import {
+  createManualBlock,
+  listUnitActiveOccupancies,
+  releaseManualBlock,
+  type ActiveOccupancyWindow,
+} from "./service";
 
 export type AvailabilityActionState = {
   error?: string;
@@ -82,4 +87,41 @@ export async function releaseManualBlockAction(
   revalidateAvailabilityPaths();
 
   return { success: "Bloqueo manual liberado correctamente." };
+}
+
+/**
+ * Server Action de lectura segura para obtener ventanas activas de ocupación de una unidad
+ * sin exponer PII ni detalles internos, manteniendo RLS y validación de propiedad.
+ */
+export async function getUnitOccupanciesAction(input: {
+  unitId: string;
+  rangeStart: string;
+  rangeEnd: string;
+  excludeReservationId?: string;
+}): Promise<
+  | { ok: true; occupancies: ActiveOccupancyWindow[] }
+  | { ok: false; error: string }
+> {
+  const user = await requireAuthenticatedUser();
+  const ownership = await requireActiveOwnerOrganization(user.id);
+
+  if (!ownership.ok) {
+    return { ok: false, error: ownership.error };
+  }
+
+  const result = await listUnitActiveOccupancies(
+    ownership.organization.organizationId,
+    {
+      unitId: input.unitId,
+      rangeStart: input.rangeStart,
+      rangeEnd: input.rangeEnd,
+      excludeReservationId: input.excludeReservationId,
+    }
+  );
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  return { ok: true, occupancies: result.occupancies };
 }

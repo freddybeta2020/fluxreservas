@@ -52,7 +52,8 @@ de la aplicación.
 - [ ] Entrega Técnica 4 — Bloque 3B (Completado en rama `feat/entrega-4-availability-reservations`): Ciclo de vida de reservas (`confirmReservation`, `cancelReservation`, `rescheduleConfirmedReservation` y Server Actions protegidas) con orden consistente de bloqueos (`units` -> `reservations` -> `unit_occupancy`), `FOR UPDATE` en `archiveUnit`, manejo atómico de `EXCLUDE USING GiST` (`23P01`) con rollback transaccional, auditoría sin PII y pruebas de concurrencia.
 - [ ] Entrega Técnica 4 — Bloque 5A (Completado, rediseñado y optimizado responsive en rama `feat/entrega-4-availability-reservations`): Calendario administrativo visual estilo Google Calendar en `/dashboard/calendario` (`AdminCalendarView`, 7 columnas Lunes a Domingo, Mobile-First sin desbordamiento desde 320px, selector de unidad al 100% en móvil, barra compacta de navegación/métricas/leyenda, barras verdes y naranjas con entrada/salida el mismo día `[check_in, check_out)`).
 - [ ] Entrega Técnica 4 — Bloque 5B (Completado en rama `feat/entrega-4-availability-reservations`): Gestión administrativa de reservas (`/dashboard/reservas`) con filtros por estado/unidad/fecha, creación manual `pending` (`+ Nueva reserva`), confirmar, cancelar, reprogramar, detalles y bloqueo/liberación manual integrada desde `/dashboard/calendario` con selección de fechas/rangos.
-- [ ] Entrega Técnica 4 — Bloque 5C-1 (Completado en rama `feat/entrega-4-availability-reservations`): Edición segura de reservas (`validateUpdateReservationInput`, `updateReservation`, `updateReservationAction`) para estados `pending` y `confirmed` (rechaza `cancelled`) con bloqueo determinístico de unidades (`FOR UPDATE` ordenado por UUID anti-deadlock), actualización atómica de `unit_occupancy` con rollback `23P01` y auditoría `reservation.updated` sin PII. Pendiente Bloque 5C-2 (interfaz de edición y selector visual inteligente de fechas).
+- [ ] Entrega Técnica 4 — Bloque 5C-1 (Completado en rama `feat/entrega-4-availability-reservations`): Edición segura de reservas (`validateUpdateReservationInput`, `updateReservation`, `updateReservationAction`) para estados `pending` y `confirmed` (rechaza `cancelled`) con bloqueo determinístico de unidades (`FOR UPDATE` ordenado por UUID anti-deadlock), actualización atómica de `unit_occupancy` con rollback `23P01` y auditoría `reservation.updated` sin PII.
+- [ ] Entrega Técnica 4 — Bloque 5C-2 (Completado en rama `feat/entrega-4-availability-reservations`): Interfaz de edición completa de reservas (`Editar` en filas `pending` y `confirmed`, nunca en `cancelled`) reutilizando `updateReservationAction` y selector visual inteligente de fechas reutilizable (`SmartDateRangePicker` con disponibilidad real vía `getUnitOccupanciesAction`, exclusión de ocupación propia en edición `confirmed`, respeto a `[check_in, check_out)` y reutilización del día de salida).
 
 ---
 
@@ -104,13 +105,13 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 10 archivos de pruebas, 52 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 5/5; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5).
+Ejecutadas (`npm run test:unit`): 11 archivos de pruebas, 54 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 5/5; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5; `smart-date-picker.test.ts`: 2/2).
 
 Pruebas de integración:
 Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`): 9 archivos, 36/36 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2; `reservations-update.test.ts`: 4/4 cubriendo edición `pending`/`confirmed`, rechazo `cancelled`, capacidad, cambio de unidad/fechas con rollback `23P01`, concurrencia cruzada sin deadlock, aislamiento multi-tenant y auditoría sin PII).
 
 Pruebas E2E (`npm run test:e2e`):
-28/28 aprobadas en escritorio y móvil (`40.0s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`, regresión de interacción en React 19 (`tests/e2e/reservations-form-regression.spec.ts`) y prueba E2E real autenticada contra Next.js + Supabase Auth + PostgreSQL (`tests/e2e/reservations-real-e2e.spec.ts`: hidratación, bloqueo sin GET, `POST` Server Action, confirmación y persistencia tras recargar).
+28/28 aprobadas en escritorio y móvil (`46.8s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`, regresión de interacción en React 19 (`tests/e2e/reservations-form-regression.spec.ts`) y prueba E2E real autenticada contra Next.js + Supabase Auth + PostgreSQL (`tests/e2e/reservations-real-e2e.spec.ts`: hidratación, bloqueo sin GET, `POST` Server Action, creación, edición completa y persistencia tras recargar).
 
 Pruebas end-to-end:
 Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 18.7s (`desktop-chromium` y `mobile-chromium`).
@@ -167,13 +168,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 4 - Bloque 5C-1 (Edición Segura de Reservas) en rama `feat/entrega-4-availability-reservations`.
+Entrega Técnica 4 - Bloque 5C-2 (Edición Visual y Selector Inteligente de Fechas) en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Implementados `validateUpdateReservationInput`, `updateReservation` y `updateReservationAction` para editar reservas `pending` y `confirmed` (rechazando `cancelled`) con bloqueo determinístico de unidades (`FOR UPDATE` ordenado por UUID anti-deadlock), recálculo de `estimatedPrice` en servidor, actualización atómica de `unit_occupancy` con rollback `23P01` y auditoría `reservation.updated` sin PII.
+Implementada la interfaz de edición completa de reservas (`Editar` en filas `pending` y `confirmed`, bloqueado en `cancelled`) reutilizando `updateReservationAction`, y el componente reutilizable `SmartDateRangePicker` conectado a disponibilidad real (`getUnitOccupanciesAction` con exclusión de ocupación propia al editar `confirmed`), respetando intervalos `[check_in, check_out)` y reutilización del día de salida, con inspección visual responsive sin desbordamiento en `320, 375, 390, 768, 1024 y 1440 px`.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (52/52) y `npm run test:integration` (36/36 contra Supabase PostgreSQL real).
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (54/54), `npm run test:integration -- --hookTimeout=30000` (36/36 contra Supabase PostgreSQL real) y `npm run test:e2e` (28/28 en escritorio y móvil).
 
 ---
 

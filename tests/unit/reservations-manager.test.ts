@@ -87,6 +87,7 @@ describe("Interfaz de gestión administrativa de reservas (Bloque 5B)", () => {
     expect(html).toContain("Pendiente");
     expect(html).toContain("Confirmada");
     expect(html).toContain("Confirmar");
+    expect(html).toContain("Editar");
     expect(html).toContain("Reprogramar");
     expect(html).toContain("Cancelar");
     expect(html).toContain("filter-status");

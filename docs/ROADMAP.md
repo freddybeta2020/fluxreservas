@@ -110,7 +110,7 @@ en el entorno de desarrollo.
 
 # FASE 5. DESARROLLO DEL MVP
 
-Estado: En progreso (Entrega Técnica 4 - Bloque 5C-1 completado en rama; pendiente Bloque 5C-2 y merge a `main`)
+Estado: En progreso (Entrega Técnica 4 completada en rama; pendiente revisión y merge a `main`)
 
 ## Módulo 1. Usuarios
 
@@ -155,7 +155,7 @@ Estado: En progreso (Entrega Técnica 4 - Bloque 5C-1 completado en rama; pendie
 
 - [ ] Dashboard.
 - [ ] Configuración general.
-- [ ] Gestión de reservas.
+- [x] Gestión de reservas.
 - [x] Gestión de unidades.
 
 Criterio de finalización:

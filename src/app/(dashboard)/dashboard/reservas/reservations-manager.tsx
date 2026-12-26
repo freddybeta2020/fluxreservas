@@ -9,11 +9,14 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { getUnitOccupanciesAction } from "@/modules/availability/actions";
+import type { ActiveOccupancyWindow } from "@/modules/availability/service";
 import {
   cancelReservationAction,
   confirmReservationAction,
   createPendingReservationAction,
   rescheduleConfirmedReservationAction,
+  updateReservationAction,
   type ReservationActionState,
 } from "@/modules/reservations/actions";
 import {
@@ -25,6 +28,7 @@ import type {
   ReservationListItem,
   ReservationStatus,
 } from "@/modules/reservations/service";
+import { SmartDateRangePicker } from "./smart-date-range-picker";
 
 export interface ReservationUnitOption {
   id: string;
@@ -42,6 +46,7 @@ interface ReservationsManagerProps {
   subscriptionWarning: string | null;
   units: readonly ReservationUnitOption[];
   reservations: readonly ReservationListItem[];
+  initialOccupanciesByUnit?: Record<string, ActiveOccupancyWindow[]>;
   initialCreateDraft?: {
     open: boolean;
     unitId?: string;
@@ -95,10 +100,18 @@ function getStatusBadge(status: ReservationStatus) {
 
 type ActiveRowPanel =
   | { kind: "details"; reservationId: string }
+  | { kind: "edit"; reservationId: string }
   | { kind: "confirm"; reservationId: string }
   | { kind: "reschedule"; reservationId: string }
   | { kind: "cancel"; reservationId: string }
   | null;
+
+function addOneYearIso(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return new Date(Date.UTC((y ?? 2026) + 1, (m ?? 1) - 1, d ?? 1))
+    .toISOString()
+    .slice(0, 10);
+}
 
 export function ReservationsManager({
   propertyName,
@@ -108,6 +121,7 @@ export function ReservationsManager({
   subscriptionWarning,
   units,
   reservations,
+  initialOccupanciesByUnit = {},
   initialCreateDraft,
 }: ReservationsManagerProps) {
   const router = useRouter();
@@ -156,6 +170,84 @@ export function ReservationsManager({
   const [rescheduleClientError, setRescheduleClientError] = useState<
     string | null
   >(null);
+
+  // Disponibilidad en caché por unidad para SmartDateRangePicker
+  const [occupanciesMap, setOccupanciesMap] = useState<
+    Record<string, ActiveOccupancyWindow[]>
+  >(initialOccupanciesByUnit);
+  const [loadingOccupancies, setLoadingOccupancies] = useState<boolean>(false);
+
+  // Estado controlado del formulario de edición completa (Bloque 5C-2)
+  const [editUnitId, setEditUnitId] = useState<string>("");
+  const [editGuestName, setEditGuestName] = useState<string>("");
+  const [editGuestPhone, setEditGuestPhone] = useState<string>("");
+  const [editGuestEmail, setEditGuestEmail] = useState<string>("");
+  const [editAdults, setEditAdults] = useState<number>(1);
+  const [editChildren, setEditChildren] = useState<number>(0);
+  const [editCheckIn, setEditCheckIn] = useState<string>("");
+  const [editCheckOut, setEditCheckOut] = useState<string>("");
+  const [editAgreedPrice, setEditAgreedPrice] = useState<string>("");
+  const [editNotes, setEditNotes] = useState<string>("");
+  const [editClientError, setEditClientError] = useState<string | null>(null);
+  const [editInvalidFields, setEditInvalidFields] = useState<
+    ReservationFieldName[]
+  >([]);
+  const [editOccupancies, setEditOccupancies] = useState<
+    ActiveOccupancyWindow[]
+  >([]);
+
+  const fetchOccupanciesForUnit = async (
+    unitId: string,
+    excludeReservationId?: string
+  ) => {
+    if (!unitId) return;
+    setLoadingOccupancies(true);
+    try {
+      const res = await getUnitOccupanciesAction({
+        unitId,
+        rangeStart: todayIso,
+        rangeEnd: addOneYearIso(todayIso),
+        excludeReservationId,
+      });
+      if (res.ok) {
+        if (excludeReservationId) {
+          setEditOccupancies(res.occupancies);
+        } else {
+          setOccupanciesMap((prev) => ({
+            ...prev,
+            [unitId]: res.occupancies,
+          }));
+        }
+      }
+    } finally {
+      setLoadingOccupancies(false);
+    }
+  };
+
+  const openEditPanel = (res: ReservationListItem) => {
+    if (activePanel?.kind === "edit" && activePanel.reservationId === res.id) {
+      setActivePanel(null);
+      return;
+    }
+    setActivePanel({ kind: "edit", reservationId: res.id });
+    setEditUnitId(res.unitId);
+    setEditGuestName(res.guestName);
+    setEditGuestPhone(res.guestPhone);
+    setEditGuestEmail(res.guestEmail ?? "");
+    setEditAdults(res.adults);
+    setEditChildren(res.children);
+    setEditCheckIn(res.checkIn);
+    setEditCheckOut(res.checkOut);
+    setEditAgreedPrice(res.agreedPrice ?? "");
+    setEditNotes(res.notes ?? "");
+    setEditClientError(null);
+    setEditInvalidFields([]);
+    setEditOccupancies(occupanciesMap[res.unitId] ?? []);
+    void fetchOccupanciesForUnit(
+      res.unitId,
+      res.status === "confirmed" ? res.id : undefined
+    );
+  };
 
   // Server Actions con manejo seguro de errores inesperados
   const [createState, createAction, isCreating] = useActionState<
@@ -245,6 +337,27 @@ export function ReservationsManager({
     }
   }, null);
 
+  const [updateState, updateAction, isUpdating] = useActionState<
+    ReservationActionState,
+    FormData
+  >(async (prevState, formData) => {
+    try {
+      const next = await updateReservationAction(prevState, formData);
+      if (next?.success) {
+        setActivePanel(null);
+        setEditClientError(null);
+        setEditInvalidFields([]);
+        router.refresh();
+      }
+      return next;
+    } catch {
+      return {
+        error:
+          "Ocurrió un error inesperado al actualizar la reserva. Tus cambios se conservaron; intenta nuevamente.",
+      };
+    }
+  }, null);
+
   const filteredReservations = useMemo(() => {
     return reservations.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
@@ -283,7 +396,7 @@ export function ReservationsManager({
   }, [reservations]);
 
   const globalFeedback =
-    confirmState ?? cancelState ?? rescheduleState ?? createState;
+    updateState ?? confirmState ?? cancelState ?? rescheduleState ?? createState;
 
   const isFieldInvalid = (field: ReservationFieldName): boolean =>
     invalidFields.includes(field);
@@ -468,8 +581,10 @@ export function ReservationsManager({
                   aria-invalid={isFieldInvalid("unitId")}
                   value={draftUnitId}
                   onChange={(e) => {
-                    setDraftUnitId(e.target.value);
+                    const nextUnit = e.target.value;
+                    setDraftUnitId(nextUnit);
                     setClientError(null);
+                    void fetchOccupanciesForUnit(nextUnit);
                   }}
                   className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("unitId")}`}
                 >
@@ -692,6 +807,26 @@ export function ReservationsManager({
               />
             </div>
 
+            {/* Selector visual inteligente de fechas */}
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                Selector visual de disponibilidad
+              </p>
+              <SmartDateRangePicker
+                todayIso={todayIso}
+                checkIn={draftCheckIn}
+                checkOut={draftCheckOut}
+                occupancies={occupanciesMap[draftUnitId] ?? []}
+                strictAvailability={false}
+                loading={loadingOccupancies}
+                onChangeDates={(nextIn, nextOut) => {
+                  setDraftCheckIn(nextIn);
+                  setDraftCheckOut(nextOut);
+                  setClientError(null);
+                }}
+              />
+            </div>
+
             {/* Vista previa informativa (el servidor recalcula) */}
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -895,6 +1030,17 @@ export function ReservationsManager({
                       Detalles
                     </button>
 
+                    {canEdit &&
+                    (res.status === "pending" || res.status === "confirmed") ? (
+                      <button
+                        type="button"
+                        onClick={() => openEditPanel(res)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                      >
+                        Editar
+                      </button>
+                    ) : null}
+
                     {canEdit && res.status === "pending" ? (
                       <button
                         type="button"
@@ -947,6 +1093,330 @@ export function ReservationsManager({
                 </div>
 
                 {/* Paneles contextuales de cada fila */}
+                {isPanelOpen && activePanel?.kind === "edit" ? (
+                  <form
+                    method="post"
+                    noValidate
+                    data-hydrated={isHydrated ? "true" : "false"}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const targetUnit = activeUnits.find(
+                        (u) => u.id === editUnitId
+                      );
+                      const validation = validateReservationFormDraft({
+                        unitId: editUnitId,
+                        unitCapacity: targetUnit?.capacity,
+                        guestName: editGuestName,
+                        guestPhone: editGuestPhone,
+                        guestEmail: editGuestEmail,
+                        checkIn: editCheckIn,
+                        checkOut: editCheckOut,
+                        todayIso,
+                        adults: editAdults,
+                        children: editChildren,
+                        agreedPrice: editAgreedPrice,
+                      });
+                      if (!validation.valid) {
+                        setEditClientError(validation.error);
+                        setEditInvalidFields(validation.invalidFields);
+                        return;
+                      }
+                      setEditClientError(null);
+                      setEditInvalidFields([]);
+                      const formData = new FormData(event.currentTarget);
+                      startTransition(() => {
+                        updateAction(formData);
+                      });
+                    }}
+                    className="mt-3 space-y-3 rounded-xl border border-teal-200 bg-teal-50/30 p-3.5"
+                  >
+                    <input type="hidden" name="reservationId" value={res.id} />
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-slate-900 sm:text-sm">
+                        Editar reserva ({badge.label})
+                      </p>
+                      <span className="text-[11px] text-slate-600">
+                        {computePreviewNights(editCheckIn, editCheckOut) > 0
+                          ? `${computePreviewNights(editCheckIn, editCheckOut)} noches`
+                          : "Selecciona fechas"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor={`edit-unit-${res.id}`}
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Unidad *
+                        </label>
+                        <select
+                          id={`edit-unit-${res.id}`}
+                          name="unitId"
+                          value={editUnitId}
+                          aria-invalid={editInvalidFields.includes("unitId")}
+                          onChange={(e) => {
+                            const nextUnit = e.target.value;
+                            setEditUnitId(nextUnit);
+                            setEditClientError(null);
+                            void fetchOccupanciesForUnit(
+                              nextUnit,
+                              res.status === "confirmed" ? res.id : undefined
+                            );
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                        >
+                          {activeUnits.map((unit) => (
+                            <option key={unit.id} value={unit.id}>
+                              {unit.name} (Máx. {unit.capacity} ·{" "}
+                              {formatCop(unit.basePrice)}/noche)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`edit-guest-name-${res.id}`}
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Nombre del huésped *
+                        </label>
+                        <input
+                          id={`edit-guest-name-${res.id}`}
+                          name="guestName"
+                          type="text"
+                          value={editGuestName}
+                          aria-invalid={editInvalidFields.includes("guestName")}
+                          onChange={(e) => {
+                            setEditGuestName(e.target.value);
+                            setEditClientError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`edit-phone-${res.id}`}
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Teléfono *
+                        </label>
+                        <input
+                          id={`edit-phone-${res.id}`}
+                          name="guestPhone"
+                          type="tel"
+                          value={editGuestPhone}
+                          aria-invalid={editInvalidFields.includes("guestPhone")}
+                          onChange={(e) => {
+                            setEditGuestPhone(e.target.value);
+                            setEditClientError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`edit-email-${res.id}`}
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Correo electrónico (opcional)
+                        </label>
+                        <input
+                          id={`edit-email-${res.id}`}
+                          name="guestEmail"
+                          type="email"
+                          value={editGuestEmail}
+                          aria-invalid={editInvalidFields.includes("guestEmail")}
+                          onChange={(e) => {
+                            setEditGuestEmail(e.target.value);
+                            setEditClientError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`edit-checkin-${res.id}`}
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Entrada *
+                        </label>
+                        <input
+                          id={`edit-checkin-${res.id}`}
+                          name="checkIn"
+                          type="date"
+                          value={editCheckIn}
+                          aria-invalid={editInvalidFields.includes("checkIn")}
+                          onChange={(e) => {
+                            setEditCheckIn(e.target.value);
+                            setEditClientError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`edit-checkout-${res.id}`}
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Salida *
+                        </label>
+                        <input
+                          id={`edit-checkout-${res.id}`}
+                          name="checkOut"
+                          type="date"
+                          value={editCheckOut}
+                          aria-invalid={editInvalidFields.includes("checkOut")}
+                          onChange={(e) => {
+                            setEditCheckOut(e.target.value);
+                            setEditClientError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label
+                            htmlFor={`edit-adults-${res.id}`}
+                            className="block text-[11px] font-semibold text-slate-700"
+                          >
+                            Adultos *
+                          </label>
+                          <input
+                            id={`edit-adults-${res.id}`}
+                            name="adults"
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={editAdults}
+                            aria-invalid={editInvalidFields.includes("adults")}
+                            onChange={(e) => {
+                              setEditAdults(Number(e.target.value) || 1);
+                              setEditClientError(null);
+                            }}
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`edit-children-${res.id}`}
+                            className="block text-[11px] font-semibold text-slate-700"
+                          >
+                            Niños
+                          </label>
+                          <input
+                            id={`edit-children-${res.id}`}
+                            name="children"
+                            type="number"
+                            min={0}
+                            max={50}
+                            value={editChildren}
+                            aria-invalid={editInvalidFields.includes("children")}
+                            onChange={(e) => {
+                              setEditChildren(
+                                Math.max(0, Number(e.target.value) || 0)
+                              );
+                              setEditClientError(null);
+                            }}
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`edit-agreed-${res.id}`}
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Precio acordado (opcional, COP)
+                        </label>
+                        <input
+                          id={`edit-agreed-${res.id}`}
+                          name="agreedPrice"
+                          type="number"
+                          min={0}
+                          step="1000"
+                          value={editAgreedPrice}
+                          aria-invalid={editInvalidFields.includes("agreedPrice")}
+                          onChange={(e) => {
+                            setEditAgreedPrice(e.target.value);
+                            setEditClientError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`edit-notes-${res.id}`}
+                        className="block text-[11px] font-semibold text-slate-700"
+                      >
+                        Notas internas
+                      </label>
+                      <textarea
+                        id={`edit-notes-${res.id}`}
+                        name="notes"
+                        rows={2}
+                        value={editNotes}
+                        onChange={(e) => setEditNotes(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                      />
+                    </div>
+
+                    <SmartDateRangePicker
+                      todayIso={todayIso}
+                      checkIn={editCheckIn}
+                      checkOut={editCheckOut}
+                      occupancies={editOccupancies}
+                      strictAvailability={res.status === "confirmed"}
+                      loading={loadingOccupancies}
+                      onChangeDates={(nextIn, nextOut) => {
+                        setEditCheckIn(nextIn);
+                        setEditCheckOut(nextOut);
+                        setEditClientError(null);
+                      }}
+                    />
+
+                    {editClientError || updateState?.error ? (
+                      <p
+                        role="alert"
+                        aria-live="assertive"
+                        className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900"
+                      >
+                        {editClientError ?? updateState?.error}
+                      </p>
+                    ) : null}
+
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActivePanel(null)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!isHydrated || isUpdating}
+                        className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                      >
+                        {!isHydrated
+                          ? "Preparando..."
+                          : isUpdating
+                            ? "Guardando cambios..."
+                            : "Guardar cambios"}
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+
                 {isPanelOpen && activePanel?.kind === "details" ? (
                   <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

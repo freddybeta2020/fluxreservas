@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { recordAuditEvent } from "@/modules/audit";
 import {
   isValidIsoDate,
@@ -93,6 +93,7 @@ export interface ListUnitOccupanciesInput {
   unitId: string;
   rangeStart: string;
   rangeEnd: string;
+  excludeReservationId?: string;
 }
 
 export type ListUnitOccupanciesResult =
@@ -240,6 +241,29 @@ export async function listUnitActiveOccupancies(
       };
     }
 
+    const excludeResId =
+      input.excludeReservationId && isValidUuid(input.excludeReservationId)
+        ? input.excludeReservationId.trim()
+        : undefined;
+
+    const conditions = [
+      eq(unitOccupancy.organizationId, validOrgId),
+      eq(unitOccupancy.unitId, validUnitId),
+      eq(unitOccupancy.status, "active"),
+      lt(unitOccupancy.startDate, rangeEnd),
+      gt(unitOccupancy.endDate, rangeStart),
+    ];
+
+    if (excludeResId) {
+      const exclusion = or(
+        isNull(unitOccupancy.reservationId),
+        ne(unitOccupancy.reservationId, excludeResId)
+      );
+      if (exclusion) {
+        conditions.push(exclusion);
+      }
+    }
+
     const rows = await tx
       .select({
         id: unitOccupancy.id,
@@ -249,15 +273,7 @@ export async function listUnitActiveOccupancies(
         endDate: unitOccupancy.endDate,
       })
       .from(unitOccupancy)
-      .where(
-        and(
-          eq(unitOccupancy.organizationId, validOrgId),
-          eq(unitOccupancy.unitId, validUnitId),
-          eq(unitOccupancy.status, "active"),
-          lt(unitOccupancy.startDate, rangeEnd),
-          gt(unitOccupancy.endDate, rangeStart)
-        )
-      )
+      .where(and(...conditions))
       .orderBy(asc(unitOccupancy.startDate));
 
     return {

@@ -105,3 +105,9 @@ Este archivo registra los hitos reales del proyecto conforme a `DEC-009` y las r
 - Implementados `validateUpdateReservationInput` (`src/modules/reservations/validation.ts`), `updateReservation` (`service.ts`) y `updateReservationAction` (`actions.ts`) para editar reservas `pending` y `confirmed` (rechazando `cancelled`).
 - Incorporado bloqueo determinístico `FOR UPDATE` sobre `units` ordenado por UUID para evitar deadlocks en cambios de unidad concurrentes, recálculo de `estimatedPrice` en servidor, actualización atómica de `unit_occupancy` con rollback `23P01` y auditoría `reservation.updated` sin PII.
 - Pruebas unitarias (`52/52`) e integración contra Supabase (`tests/integration/reservations-update.test.ts`: `36/36` totales).
+
+### Entrega Técnica 4 - Bloque 5C-2: Edición Visual y Selector Inteligente de Fechas (en rama `feat/entrega-4-availability-reservations`)
+- Implementado `SmartDateRangePicker` (`src/app/(dashboard)/dashboard/reservas/smart-date-range-picker.tsx`) con calendario mensual de 7 columnas (Lun-Dom), selección interactiva de entrada y salida, diferenciación visual de ocupaciones por reserva, bloqueos manuales y días de salida disponibles para nueva entrada `[check_in, check_out)`.
+- Añadida Server Action protegida `getUnitOccupanciesAction` (`src/modules/availability/actions.ts`) y soporte `excludeReservationId` en `listUnitActiveOccupancies` (`src/modules/availability/service.ts`) sin exponer PII ni `reservationId`.
+- Incorporado botón `Editar` y formulario completo de edición para reservas `pending` y `confirmed` en `reservations-manager.tsx` reutilizando `updateReservationAction` y conservando los datos ante errores.
+- Pruebas unitarias (`tests/unit/smart-date-picker.test.ts`: `54/54` totales), integración (`36/36`), Playwright E2E (`28/28` con flujo real de creación + edición + persistencia tras recargar) e inspección visual responsive en `320, 375, 390, 768, 1024 y 1440 px` sin desbordamiento horizontal.

@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAuthenticatedUser } from "@/modules/auth";
+import {
+  listUnitActiveOccupancies,
+  type ActiveOccupancyWindow,
+} from "@/modules/availability";
 import { getUserOrganizations } from "@/modules/organizations";
 import { getOrganizationProperty } from "@/modules/properties";
 import { listOrganizationReservations } from "@/modules/reservations";
@@ -49,6 +53,35 @@ export default async function ReservationsPage({
         listOrganizationReservations(org.organizationId),
       ])
     : [[], []];
+
+  const [y, m, d] = todayIso.split("-").map(Number);
+  const oneYearLaterIso = new Date(
+    Date.UTC((y ?? 2026) + 1, (m ?? 1) - 1, d ?? 1)
+  )
+    .toISOString()
+    .slice(0, 10);
+
+  const initialOccupanciesByUnit: Record<string, ActiveOccupancyWindow[]> = {};
+  if (property && units.length > 0) {
+    const occEntries = await Promise.all(
+      units
+        .filter((u) => u.status === "active")
+        .map(async (u) => {
+          const res = await listUnitActiveOccupancies(org.organizationId, {
+            unitId: u.id,
+            rangeStart: todayIso,
+            rangeEnd: oneYearLaterIso,
+          });
+          return {
+            unitId: u.id,
+            occupancies: res.ok ? res.occupancies : [],
+          };
+        })
+    );
+    for (const entry of occEntries) {
+      initialOccupanciesByUnit[entry.unitId] = entry.occupancies;
+    }
+  }
 
   const isActiveSubscription =
     org.subscriptionStatus === "active" || org.subscriptionStatus === "trial";
@@ -120,6 +153,7 @@ export default async function ReservationsPage({
               basePrice: u.basePrice,
             }))}
             reservations={reservations}
+            initialOccupanciesByUnit={initialOccupanciesByUnit}
             initialCreateDraft={initialCreateDraft}
           />
         )}
