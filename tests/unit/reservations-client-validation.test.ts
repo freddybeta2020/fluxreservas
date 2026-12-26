@@ -83,7 +83,7 @@ describe("Validaciones cliente y notificaciones del formulario de reservas", () 
       children: 2,
     });
     expect(overCapacity.valid).toBe(false);
-    expect(overCapacity.error).toContain("supera la capacidad máxima");
+    expect(overCapacity.error).toContain("Esta unidad admite máximo 4 huéspedes.");
     expect(overCapacity.invalidFields).toContain("adults");
 
     const missingName = validateReservationFormDraft({

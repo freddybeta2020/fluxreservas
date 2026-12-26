@@ -38,7 +38,7 @@
 ## 4. Git y referencias
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
-- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, correcciones **`f0bc998`**, **`cab505a`**, **`be06296`**, **`5060ab7`**; Bloque 5C-1: **`9df1a65`**; Bloque 5C-2 en commit actual sobre esta rama.
+- Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, correcciones **`f0bc998`**, **`cab505a`**, **`be06296`**, **`5060ab7`**; Bloque 5C-1: **`9df1a65`**; Bloque 5C-2: **`a6a8594`**; ajustes UX Bloque 5C-2 en commit actual sobre esta rama.
 - Entrega 4 aún no se ha fusionado a `main`.
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
@@ -49,7 +49,7 @@ Bloque 5C-2 (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run test:unit`: **54/54 pruebas aprobadas** en 11 archivos (`smart-date-picker.test.ts`: 2/2).
 - `npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`: **36/36 pruebas aprobadas** en 9 archivos contra Supabase PostgreSQL (`reservations-update.test.ts`: 4/4).
 - `npm run build`: **APROBADO**.
-- `npm run test:e2e`: **28/28 pruebas aprobadas** en escritorio y móvil (`46.8s`, incluyendo edición real en `reservations-real-e2e.spec.ts` y regresión en `reservations-form-regression.spec.ts`).
+- `npm run test:e2e`: **30/30 pruebas aprobadas** en escritorio y móvil (`50.2s`, incluyendo edición real en `reservations-real-e2e.spec.ts` y regresión UX de adultos/niños, capacidad inmediata, bloqueo simultáneo, descarte y anti-doble envío en `reservations-form-regression.spec.ts`).
 - Inspección visual responsive de `Editar` + `SmartDateRangePicker`: **0 desbordamiento** en `320, 375, 390, 768, 1024 y 1440 px`.
 
 ## 6. Riesgos y verificaciones pendientes

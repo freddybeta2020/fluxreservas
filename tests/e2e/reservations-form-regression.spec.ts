@@ -55,7 +55,14 @@ async function buildReservationsManagerBrowserBundle(): Promise<string> {
             export async function confirmReservationAction() { return { success: "ok" }; }
             export async function cancelReservationAction() { return { success: "ok" }; }
             export async function rescheduleConfirmedReservationAction() { return { success: "ok" }; }
-            export async function updateReservationAction() { return { success: "ok" }; }
+            export async function updateReservationAction(_prev, formData) {
+              window.__actionCalls.update += 1;
+              window.__lastUpdateFormData = Object.fromEntries(formData.entries());
+              if (window.__updateDelayMs > 0) {
+                await new Promise((r) => setTimeout(r, window.__updateDelayMs));
+              }
+              return window.__nextUpdateResult;
+            }
           `,
           loader: "js",
         })
@@ -87,8 +94,10 @@ async function buildReservationsManagerBrowserBundle(): Promise<string> {
     import { createRoot } from "react-dom/client";
     import { ReservationsManager } from "@/app/(dashboard)/dashboard/reservas/reservations-manager";
 
-    window.__actionCalls = { create: 0 };
+    window.__actionCalls = { create: 0, update: 0 };
     window.__nextServerResult = { error: "Error simulado del servidor" };
+    window.__nextUpdateResult = { success: "Reserva actualizada correctamente." };
+    window.__updateDelayMs = 0;
 
     const container = document.getElementById("root");
     createRoot(container).render(
@@ -107,7 +116,29 @@ async function buildReservationsManagerBrowserBundle(): Promise<string> {
             basePrice: "180000.00",
           },
         ],
-        reservations: [],
+        reservations: [
+          {
+            id: "res-edit-1",
+            unitId: "unit-1",
+            unitName: "Cabaña Roble",
+            unitStatus: "active",
+            unitCapacity: 4,
+            guestName: "Huésped Inicial",
+            guestPhone: "3005551234",
+            guestEmail: "huesped@example.com",
+            adults: 1,
+            children: 0,
+            checkIn: "2026-12-25",
+            checkOut: "2026-12-27",
+            nights: 2,
+            estimatedPrice: "360000.00",
+            agreedPrice: null,
+            currency: "COP",
+            status: "pending",
+            notes: null,
+            createdAtIso: "2026-12-22T10:00:00.000Z",
+          },
+        ],
       })
     );
   `;
@@ -231,5 +262,143 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
     await expect(page.getByRole("status")).toContainText(
       "Reserva registrada en estado pendiente correctamente."
     );
+  });
+
+  test("edición de adultos/niños, validación inmediata de capacidad, bloqueo de acciones simultáneas, descarte y anti-doble envío", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <!DOCTYPE html>
+      <html lang="es">
+        <head><meta charset="utf-8" /></head>
+        <body><div id="root"></div></body>
+      </html>
+    `);
+    await page.addScriptTag({ content: browserBundle });
+
+    // 11. Abrir Editar y 12. Bloquear acciones incompatibles
+    const editBtn = page.getByRole("button", { name: "Editar" });
+    const confirmBtn = page.getByRole("button", { name: "Confirmar" });
+    const cancelBtn = page.getByRole("button", { name: "Cancelar" });
+
+    await editBtn.click();
+    await expect(confirmBtn).toBeDisabled();
+    await expect(cancelBtn).toBeDisabled();
+
+    const adultsInput = page.locator('[id^="edit-adults-"]');
+    const childrenInput = page.locator('[id^="edit-children-"]');
+    const saveBtn = page.getByRole("button", { name: "Guardar cambios" });
+
+    // 1. Borrar el número 1 y 6. Dejar temporalmente vacío sin reemplazar por 1
+    await expect(adultsInput).toHaveValue("1");
+    await adultsInput.click();
+    await adultsInput.press("Backspace");
+    await expect(adultsInput).toHaveValue("");
+    await expect(saveBtn).toBeDisabled();
+
+    // 2. Escribir 2 y 3. Escribir 3 (reemplazando)
+    await adultsInput.pressSequentially("2");
+    await expect(adultsInput).toHaveValue("2");
+    await adultsInput.selectText();
+    await adultsInput.pressSequentially("3");
+    await expect(adultsInput).toHaveValue("3");
+
+    // 7. Introducir números negativos (se bloquea "-")
+    await adultsInput.press("-");
+    await expect(adultsInput).toHaveValue("3");
+
+    // 5. Utilizar flechas (ArrowUp -> 4)
+    await adultsInput.press("ArrowUp");
+    await expect(adultsInput).toHaveValue("4");
+
+    // 4. Pegar/ingresar un número en niños ("2") -> total 6 > capacidad 4
+    await childrenInput.fill("2");
+
+    // 8. Superar capacidad: alerta inmediata y campos resaltados
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Esta unidad admite máximo 4 huéspedes." })
+    ).toBeVisible();
+    await expect(adultsInput).toHaveAttribute("aria-invalid", "true");
+    await expect(childrenInput).toHaveAttribute("aria-invalid", "true");
+    await expect(saveBtn).toBeDisabled();
+
+    // 9. Corregir capacidad (3 adultos + 1 niño = 4)
+    await adultsInput.fill("3");
+    await childrenInput.fill("1");
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Esta unidad admite máximo 4 huéspedes." })
+    ).toHaveCount(0);
+    await expect(saveBtn).toBeEnabled();
+
+    // 13. Descartar cambios con confirmación de cambios sin guardar
+    await page.getByRole("button", { name: "Descartar cambios" }).click();
+    await expect(
+      page.getByText("Tienes cambios sin guardar. ¿Deseas descartarlos?")
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Seguir editando" }).click();
+    await expect(adultsInput).toHaveValue("3");
+
+    await page.getByRole("button", { name: "Descartar cambios" }).click();
+    await page.getByRole("button", { name: "Sí, descartar" }).click();
+    await expect(saveBtn).toHaveCount(0);
+
+    // 12b. Bloqueo de acciones incompatibles al abrir Confirmar y Cancelar
+    await confirmBtn.click();
+    await expect(editBtn).toBeDisabled();
+    await expect(cancelBtn).toBeDisabled();
+    await page.getByRole("button", { name: "Cerrar" }).click();
+
+    await cancelBtn.click();
+    await expect(editBtn).toBeDisabled();
+    await expect(confirmBtn).toBeDisabled();
+    await page.getByRole("button", { name: "Mantener reserva" }).click();
+
+    // 10. Conservar datos ante error del servidor + 14. Guardar + 15. Evitar doble envío
+    await editBtn.click();
+    await adultsInput.fill("2");
+    await childrenInput.fill("1");
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __nextUpdateResult: unknown;
+        __updateDelayMs: number;
+      };
+      w.__nextUpdateResult = { error: "Error simulado al actualizar" };
+      w.__updateDelayMs = 0;
+    });
+    await saveBtn.click();
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "Error simulado al actualizar" })
+        .first()
+    ).toBeVisible();
+    await expect(adultsInput).toHaveValue("2");
+    await expect(childrenInput).toHaveValue("1");
+
+    // Guardar correctamente evitando doble clic durante envío lento
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __nextUpdateResult: unknown;
+        __updateDelayMs: number;
+        __actionCalls: { update: number };
+      };
+      w.__nextUpdateResult = { success: "Reserva actualizada correctamente." };
+      w.__updateDelayMs = 250;
+      w.__actionCalls.update = 0;
+    });
+    await saveBtn.click();
+    const savingBtn = page.getByRole("button", { name: "Guardando cambios..." });
+    await expect(savingBtn).toBeDisabled();
+    await savingBtn.click({ force: true });
+
+    await expect(page.getByRole("status")).toContainText(
+      "Reserva actualizada correctamente."
+    );
+    const updateCalls = await page.evaluate(
+      () => (window as unknown as { __actionCalls: { update: number } }).__actionCalls.update
+    );
+    expect(updateCalls).toBe(1);
+    await expect(confirmBtn).toBeEnabled();
+    await expect(cancelBtn).toBeEnabled();
   });
 });

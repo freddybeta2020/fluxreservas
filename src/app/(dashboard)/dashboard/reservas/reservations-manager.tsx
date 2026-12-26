@@ -20,6 +20,8 @@ import {
   type ReservationActionState,
 } from "@/modules/reservations/actions";
 import {
+  evaluateGuestCapacity,
+  sanitizeGuestCountInput,
   validateRescheduleDatesDraft,
   validateReservationFormDraft,
   type ReservationFieldName,
@@ -155,13 +157,14 @@ export function ReservationsManager({
   const [draftCheckOut, setDraftCheckOut] = useState<string>(
     initialCreateDraft?.checkOut ?? ""
   );
-  const [draftAdults, setDraftAdults] = useState<number>(2);
-  const [draftChildren, setDraftChildren] = useState<number>(0);
+  const [draftAdults, setDraftAdults] = useState<string>("2");
+  const [draftChildren, setDraftChildren] = useState<string>("0");
   const [draftGuestName, setDraftGuestName] = useState<string>("");
   const [draftGuestPhone, setDraftGuestPhone] = useState<string>("");
   const [draftGuestEmail, setDraftGuestEmail] = useState<string>("");
   const [draftAgreedPrice, setDraftAgreedPrice] = useState<string>("");
   const [draftNotes, setDraftNotes] = useState<string>("");
+  const [confirmDiscardCreate, setConfirmDiscardCreate] = useState<boolean>(false);
 
   // Panel activo por fila (detalles / confirmar / reprogramar / cancelar)
   const [activePanel, setActivePanel] = useState<ActiveRowPanel>(null);
@@ -182,8 +185,8 @@ export function ReservationsManager({
   const [editGuestName, setEditGuestName] = useState<string>("");
   const [editGuestPhone, setEditGuestPhone] = useState<string>("");
   const [editGuestEmail, setEditGuestEmail] = useState<string>("");
-  const [editAdults, setEditAdults] = useState<number>(1);
-  const [editChildren, setEditChildren] = useState<number>(0);
+  const [editAdults, setEditAdults] = useState<string>("1");
+  const [editChildren, setEditChildren] = useState<string>("0");
   const [editCheckIn, setEditCheckIn] = useState<string>("");
   const [editCheckOut, setEditCheckOut] = useState<string>("");
   const [editAgreedPrice, setEditAgreedPrice] = useState<string>("");
@@ -195,6 +198,7 @@ export function ReservationsManager({
   const [editOccupancies, setEditOccupancies] = useState<
     ActiveOccupancyWindow[]
   >([]);
+  const [confirmDiscardEdit, setConfirmDiscardEdit] = useState<boolean>(false);
 
   const fetchOccupanciesForUnit = async (
     unitId: string,
@@ -234,14 +238,15 @@ export function ReservationsManager({
     setEditGuestName(res.guestName);
     setEditGuestPhone(res.guestPhone);
     setEditGuestEmail(res.guestEmail ?? "");
-    setEditAdults(res.adults);
-    setEditChildren(res.children);
+    setEditAdults(String(res.adults));
+    setEditChildren(String(res.children));
     setEditCheckIn(res.checkIn);
     setEditCheckOut(res.checkOut);
     setEditAgreedPrice(res.agreedPrice ?? "");
     setEditNotes(res.notes ?? "");
     setEditClientError(null);
     setEditInvalidFields([]);
+    setConfirmDiscardEdit(false);
     setEditOccupancies(occupanciesMap[res.unitId] ?? []);
     void fetchOccupanciesForUnit(
       res.unitId,
@@ -258,8 +263,11 @@ export function ReservationsManager({
       const next = await createPendingReservationAction(prevState, formData);
       if (next?.success) {
         setShowCreateForm(false);
+        setConfirmDiscardCreate(false);
         setClientError(null);
         setInvalidFields([]);
+        setDraftAdults("2");
+        setDraftChildren("0");
         setDraftGuestName("");
         setDraftGuestPhone("");
         setDraftGuestEmail("");
@@ -345,6 +353,7 @@ export function ReservationsManager({
       const next = await updateReservationAction(prevState, formData);
       if (next?.success) {
         setActivePanel(null);
+        setConfirmDiscardEdit(false);
         setEditClientError(null);
         setEditInvalidFields([]);
         router.refresh();
@@ -378,10 +387,40 @@ export function ReservationsManager({
     selectedDraftUnit?.basePrice && previewNights > 0
       ? Number(selectedDraftUnit.basePrice) * previewNights
       : 0;
-  const draftGuestsTotal = draftAdults + draftChildren;
-  const draftExceedsCapacity =
-    selectedDraftUnit !== undefined &&
-    draftGuestsTotal > selectedDraftUnit.capacity;
+  const draftGuestEval = evaluateGuestCapacity(
+    draftAdults,
+    draftChildren,
+    selectedDraftUnit?.capacity
+  );
+  const draftExceedsCapacity = draftGuestEval.exceedsCapacity;
+  const isAnyMutationPending =
+    isCreating || isUpdating || isConfirming || isCancelling || isRescheduling;
+
+  const hasUnsavedCreateChanges =
+    draftGuestName.trim().length > 0 ||
+    draftGuestPhone.trim().length > 0 ||
+    draftGuestEmail.trim().length > 0 ||
+    draftAgreedPrice.trim().length > 0 ||
+    draftNotes.trim().length > 0 ||
+    draftAdults !== "2" ||
+    draftChildren !== "0" ||
+    draftCheckOut !== "";
+
+  const resetAndCloseCreateForm = () => {
+    setShowCreateForm(false);
+    setConfirmDiscardCreate(false);
+    setClientError(null);
+    setInvalidFields([]);
+    setDraftAdults("2");
+    setDraftChildren("0");
+    setDraftGuestName("");
+    setDraftGuestPhone("");
+    setDraftGuestEmail("");
+    setDraftAgreedPrice("");
+    setDraftNotes("");
+    setDraftCheckIn(todayIso);
+    setDraftCheckOut("");
+  };
 
   const counts = useMemo(() => {
     let pending = 0;
@@ -408,6 +447,15 @@ export function ReservationsManager({
 
   const handleCreateSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (
+      !isHydrated ||
+      isCreating ||
+      draftExceedsCapacity ||
+      !draftGuestEval.adultsValid ||
+      !draftGuestEval.childrenValid
+    ) {
+      return;
+    }
 
     const validation = validateReservationFormDraft({
       unitId: draftUnitId,
@@ -728,13 +776,18 @@ export function ReservationsManager({
                     min={1}
                     max={50}
                     required
-                    aria-invalid={isFieldInvalid("adults")}
+                    aria-invalid={isFieldInvalid("adults") || draftExceedsCapacity}
                     value={draftAdults}
+                    onKeyDown={(e) => {
+                      if (["-", "+", "e", "E"].includes(e.key)) {
+                        e.preventDefault();
+                      }
+                    }}
                     onChange={(e) => {
-                      setDraftAdults(Number(e.target.value) || 1);
+                      setDraftAdults(sanitizeGuestCountInput(e.target.value));
                       setClientError(null);
                     }}
-                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("adults")}`}
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${isFieldInvalid("adults") || draftExceedsCapacity ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/30" : "border-slate-300"}`}
                   />
                 </div>
                 <div>
@@ -750,15 +803,18 @@ export function ReservationsManager({
                     type="number"
                     min={0}
                     max={50}
-                    aria-invalid={isFieldInvalid("children")}
+                    aria-invalid={isFieldInvalid("children") || draftExceedsCapacity}
                     value={draftChildren}
+                    onKeyDown={(e) => {
+                      if (["-", "+", "e", "E"].includes(e.key)) {
+                        e.preventDefault();
+                      }
+                    }}
                     onChange={(e) => {
-                      setDraftChildren(
-                        Math.max(0, Number(e.target.value) || 0)
-                      );
+                      setDraftChildren(sanitizeGuestCountInput(e.target.value));
                       setClientError(null);
                     }}
-                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${fieldBorderClass("children")}`}
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${isFieldInvalid("children") || draftExceedsCapacity ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/30" : "border-slate-300"}`}
                   />
                 </div>
               </div>
@@ -843,10 +899,13 @@ export function ReservationsManager({
                   </strong>
                 </span>
               </div>
-              {draftExceedsCapacity ? (
-                <p className="mt-1 font-medium text-rose-700">
-                  El total de huéspedes ({draftGuestsTotal}) supera la capacidad
-                  máxima de la unidad ({selectedDraftUnit?.capacity}).
+              {draftExceedsCapacity && draftGuestEval.capacityError ? (
+                <p
+                  role="alert"
+                  aria-live="polite"
+                  className="mt-1.5 font-semibold text-rose-700"
+                >
+                  {draftGuestEval.capacityError}
                 </p>
               ) : null}
             </div>
@@ -861,17 +920,57 @@ export function ReservationsManager({
               </p>
             ) : null}
 
+            {confirmDiscardCreate ? (
+              <div
+                role="alert"
+                className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span className="font-medium">
+                  Tienes cambios sin guardar. ¿Deseas descartarlos?
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDiscardCreate(false)}
+                    className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    Seguir editando
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetAndCloseCreateForm}
+                    className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                  >
+                    Sí, descartar
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => setShowCreateForm(false)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                disabled={isCreating}
+                onClick={() => {
+                  if (hasUnsavedCreateChanges) {
+                    setConfirmDiscardCreate(true);
+                  } else {
+                    resetAndCloseCreateForm();
+                  }
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                disabled={!isHydrated || isCreating || draftExceedsCapacity}
+                disabled={
+                  !isHydrated ||
+                  isCreating ||
+                  draftExceedsCapacity ||
+                  !draftGuestEval.adultsValid ||
+                  !draftGuestEval.childrenValid
+                }
                 className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {!isHydrated
@@ -980,6 +1079,27 @@ export function ReservationsManager({
           filteredReservations.map((res) => {
             const badge = getStatusBadge(res.status);
             const isPanelOpen = activePanel?.reservationId === res.id;
+            const hasActiveRowPanel =
+              isPanelOpen && activePanel?.kind !== "details";
+            const editTargetUnit = activeUnits.find((u) => u.id === editUnitId);
+            const editGuestEval = evaluateGuestCapacity(
+              editAdults,
+              editChildren,
+              editTargetUnit?.capacity
+            );
+            const hasUnsavedEditChanges =
+              isPanelOpen &&
+              activePanel?.kind === "edit" &&
+              (editUnitId !== res.unitId ||
+                editGuestName !== res.guestName ||
+                editGuestPhone !== res.guestPhone ||
+                editGuestEmail !== (res.guestEmail ?? "") ||
+                editAdults !== String(res.adults) ||
+                editChildren !== String(res.children) ||
+                editCheckIn !== res.checkIn ||
+                editCheckOut !== res.checkOut ||
+                editAgreedPrice !== (res.agreedPrice ?? "") ||
+                editNotes !== (res.notes ?? ""));
 
             return (
               <article
@@ -1018,6 +1138,7 @@ export function ReservationsManager({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      disabled={hasActiveRowPanel || isAnyMutationPending}
                       onClick={() =>
                         setActivePanel(
                           isPanelOpen && activePanel?.kind === "details"
@@ -1025,7 +1146,7 @@ export function ReservationsManager({
                             : { kind: "details", reservationId: res.id }
                         )
                       }
-                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Detalles
                     </button>
@@ -1034,8 +1155,12 @@ export function ReservationsManager({
                     (res.status === "pending" || res.status === "confirmed") ? (
                       <button
                         type="button"
+                        disabled={
+                          (hasActiveRowPanel && activePanel?.kind !== "edit") ||
+                          isAnyMutationPending
+                        }
                         onClick={() => openEditPanel(res)}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Editar
                       </button>
@@ -1044,6 +1169,11 @@ export function ReservationsManager({
                     {canEdit && res.status === "pending" ? (
                       <button
                         type="button"
+                        disabled={
+                          (hasActiveRowPanel &&
+                            activePanel?.kind !== "confirm") ||
+                          isAnyMutationPending
+                        }
                         onClick={() =>
                           setActivePanel(
                             isPanelOpen && activePanel?.kind === "confirm"
@@ -1051,7 +1181,7 @@ export function ReservationsManager({
                               : { kind: "confirm", reservationId: res.id }
                           )
                         }
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Confirmar
                       </button>
@@ -1060,6 +1190,11 @@ export function ReservationsManager({
                     {canEdit && res.status === "confirmed" ? (
                       <button
                         type="button"
+                        disabled={
+                          (hasActiveRowPanel &&
+                            activePanel?.kind !== "reschedule") ||
+                          isAnyMutationPending
+                        }
                         onClick={() =>
                           setActivePanel(
                             isPanelOpen && activePanel?.kind === "reschedule"
@@ -1067,7 +1202,7 @@ export function ReservationsManager({
                               : { kind: "reschedule", reservationId: res.id }
                           )
                         }
-                        className="rounded-lg border border-teal-600 bg-white px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                        className="rounded-lg border border-teal-600 bg-white px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Reprogramar
                       </button>
@@ -1077,6 +1212,11 @@ export function ReservationsManager({
                     (res.status === "pending" || res.status === "confirmed") ? (
                       <button
                         type="button"
+                        disabled={
+                          (hasActiveRowPanel &&
+                            activePanel?.kind !== "cancel") ||
+                          isAnyMutationPending
+                        }
                         onClick={() =>
                           setActivePanel(
                             isPanelOpen && activePanel?.kind === "cancel"
@@ -1084,7 +1224,7 @@ export function ReservationsManager({
                               : { kind: "cancel", reservationId: res.id }
                           )
                         }
-                        className="rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        className="rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Cancelar
                       </button>
@@ -1100,12 +1240,18 @@ export function ReservationsManager({
                     data-hydrated={isHydrated ? "true" : "false"}
                     onSubmit={(event) => {
                       event.preventDefault();
-                      const targetUnit = activeUnits.find(
-                        (u) => u.id === editUnitId
-                      );
+                      if (
+                        !isHydrated ||
+                        isUpdating ||
+                        editGuestEval.exceedsCapacity ||
+                        !editGuestEval.adultsValid ||
+                        !editGuestEval.childrenValid
+                      ) {
+                        return;
+                      }
                       const validation = validateReservationFormDraft({
                         unitId: editUnitId,
-                        unitCapacity: targetUnit?.capacity,
+                        unitCapacity: editTargetUnit?.capacity,
                         guestName: editGuestName,
                         guestPhone: editGuestPhone,
                         guestEmail: editGuestEmail,
@@ -1294,13 +1440,24 @@ export function ReservationsManager({
                             type="number"
                             min={1}
                             max={50}
+                            step={1}
                             value={editAdults}
-                            aria-invalid={editInvalidFields.includes("adults")}
+                            aria-invalid={
+                              editInvalidFields.includes("adults") ||
+                              editGuestEval.exceedsCapacity
+                            }
+                            onKeyDown={(e) => {
+                              if (["-", "+", "e", "E"].includes(e.key)) {
+                                e.preventDefault();
+                              }
+                            }}
                             onChange={(e) => {
-                              setEditAdults(Number(e.target.value) || 1);
+                              setEditAdults(
+                                sanitizeGuestCountInput(e.target.value)
+                              );
                               setEditClientError(null);
                             }}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                            className={`mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm ${editInvalidFields.includes("adults") || editGuestEval.exceedsCapacity ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/30" : "border-slate-300"}`}
                           />
                         </div>
                         <div>
@@ -1316,15 +1473,24 @@ export function ReservationsManager({
                             type="number"
                             min={0}
                             max={50}
+                            step={1}
                             value={editChildren}
-                            aria-invalid={editInvalidFields.includes("children")}
+                            aria-invalid={
+                              editInvalidFields.includes("children") ||
+                              editGuestEval.exceedsCapacity
+                            }
+                            onKeyDown={(e) => {
+                              if (["-", "+", "e", "E"].includes(e.key)) {
+                                e.preventDefault();
+                              }
+                            }}
                             onChange={(e) => {
                               setEditChildren(
-                                Math.max(0, Number(e.target.value) || 0)
+                                sanitizeGuestCountInput(e.target.value)
                               );
                               setEditClientError(null);
                             }}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm"
+                            className={`mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs text-slate-900 sm:text-sm ${editInvalidFields.includes("children") || editGuestEval.exceedsCapacity ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/30" : "border-slate-300"}`}
                           />
                         </div>
                       </div>
@@ -1384,6 +1550,16 @@ export function ReservationsManager({
                       }}
                     />
 
+                    {editGuestEval.exceedsCapacity && editGuestEval.capacityError ? (
+                      <p
+                        role="alert"
+                        aria-live="polite"
+                        className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900"
+                      >
+                        {editGuestEval.capacityError}
+                      </p>
+                    ) : null}
+
                     {editClientError || updateState?.error ? (
                       <p
                         role="alert"
@@ -1394,18 +1570,65 @@ export function ReservationsManager({
                       </p>
                     ) : null}
 
+                    {confirmDiscardEdit ? (
+                      <div
+                        role="alert"
+                        className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <span className="font-medium">
+                          Tienes cambios sin guardar. ¿Deseas descartarlos?
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDiscardEdit(false)}
+                            className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                          >
+                            Seguir editando
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDiscardEdit(false);
+                              setActivePanel(null);
+                              setEditClientError(null);
+                              setEditInvalidFields([]);
+                            }}
+                            className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+                          >
+                            Sí, descartar
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+
                     <div className="flex flex-wrap justify-end gap-2">
                       <button
                         type="button"
-                        onClick={() => setActivePanel(null)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                        disabled={isUpdating}
+                        onClick={() => {
+                          if (hasUnsavedEditChanges) {
+                            setConfirmDiscardEdit(true);
+                          } else {
+                            setActivePanel(null);
+                            setEditClientError(null);
+                            setEditInvalidFields([]);
+                          }
+                        }}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                       >
-                        Cancelar
+                        Descartar cambios
                       </button>
                       <button
                         type="submit"
-                        disabled={!isHydrated || isUpdating}
-                        className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                        disabled={
+                          !isHydrated ||
+                          isUpdating ||
+                          editGuestEval.exceedsCapacity ||
+                          !editGuestEval.adultsValid ||
+                          !editGuestEval.childrenValid
+                        }
+                        className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {!isHydrated
                           ? "Preparando..."
@@ -1610,7 +1833,19 @@ export function ReservationsManager({
 
                 {isPanelOpen && activePanel?.kind === "cancel" ? (
                   <form
-                    action={cancelAction}
+                    method="post"
+                    noValidate
+                    data-hydrated={isHydrated ? "true" : "false"}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!isHydrated || isCancelling) {
+                        return;
+                      }
+                      const formData = new FormData(event.currentTarget);
+                      startTransition(() => {
+                        cancelAction(formData);
+                      });
+                    }}
                     className="mt-3 space-y-2.5 rounded-lg border border-rose-200 bg-rose-50/60 p-3"
                   >
                     <input type="hidden" name="reservationId" value={res.id} />

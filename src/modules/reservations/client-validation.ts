@@ -18,9 +18,80 @@ export interface ReservationDraftValidationInput {
   checkIn: string;
   checkOut: string;
   todayIso: string;
-  adults: number;
-  children: number;
+  adults: number | string;
+  children: number | string;
   agreedPrice: string;
+}
+
+export interface GuestCapacityEvaluation {
+  adults: number | null;
+  children: number | null;
+  adultsValid: boolean;
+  childrenValid: boolean;
+  totalGuests: number;
+  exceedsCapacity: boolean;
+  capacityError: string | null;
+}
+
+/**
+ * Parsea un campo entero no negativo sin reemplazar cadenas vacías por valores por defecto.
+ */
+export function parseNonNegativeIntegerInput(value: number | string): number | null {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 0 ? value : null;
+  }
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+/**
+ * Normaliza la entrada de conteo de huéspedes permitiendo vacío temporal y bloqueando negativos.
+ */
+export function sanitizeGuestCountInput(raw: string): string {
+  if (raw === "") {
+    return "";
+  }
+  if (/^\d+$/.test(raw)) {
+    return raw;
+  }
+  return raw.replace(/\D+/g, "");
+}
+
+/**
+ * Evalúa inmediatamente adultos, niños y capacidad máxima de la unidad seleccionada.
+ */
+export function evaluateGuestCapacity(
+  adultsInput: number | string,
+  childrenInput: number | string,
+  unitCapacity?: number
+): GuestCapacityEvaluation {
+  const adults = parseNonNegativeIntegerInput(adultsInput);
+  const children = parseNonNegativeIntegerInput(childrenInput);
+  const adultsValid = adults !== null && adults >= 1;
+  const childrenValid = children !== null && children >= 0;
+  const totalGuests = (adults ?? 0) + (children ?? 0);
+  const exceedsCapacity =
+    unitCapacity !== undefined &&
+    adults !== null &&
+    children !== null &&
+    totalGuests > unitCapacity;
+
+  return {
+    adults,
+    children,
+    adultsValid,
+    childrenValid,
+    totalGuests,
+    exceedsCapacity,
+    capacityError:
+      exceedsCapacity && unitCapacity !== undefined
+        ? `Esta unidad admite máximo ${unitCapacity} huéspedes.`
+        : null,
+  };
 }
 
 export interface ReservationDraftValidationResult {
@@ -88,23 +159,24 @@ export function validateReservationFormDraft(
     }
   }
 
-  if (!Number.isInteger(input.adults) || input.adults < 1) {
+  const guestEval = evaluateGuestCapacity(
+    input.adults,
+    input.children,
+    input.unitCapacity
+  );
+
+  if (!guestEval.adultsValid) {
     invalidFields.push("adults");
     errors.push("Debe haber al menos 1 adulto.");
   }
-  if (!Number.isInteger(input.children) || input.children < 0) {
+  if (!guestEval.childrenValid) {
     invalidFields.push("children");
     errors.push("La cantidad de niños no puede ser negativa.");
   }
-  if (
-    input.unitCapacity !== undefined &&
-    input.adults + input.children > input.unitCapacity
-  ) {
+  if (guestEval.exceedsCapacity && guestEval.capacityError) {
     if (!invalidFields.includes("adults")) invalidFields.push("adults");
     if (!invalidFields.includes("children")) invalidFields.push("children");
-    errors.push(
-      `El total de huéspedes (${input.adults + input.children}) supera la capacidad máxima de la unidad (${input.unitCapacity}).`
-    );
+    errors.push(guestEval.capacityError);
   }
 
   const trimmedPrice = input.agreedPrice.trim();
