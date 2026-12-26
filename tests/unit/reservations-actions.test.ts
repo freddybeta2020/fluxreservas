@@ -38,6 +38,7 @@ vi.mock("@/modules/reservations/service", () => ({
   confirmReservation: vi.fn(async () => ({ ok: true })),
   cancelReservation: vi.fn(async () => ({ ok: true })),
   rescheduleConfirmedReservation: vi.fn(async () => ({ ok: true })),
+  updateReservation: vi.fn(async () => ({ ok: true })),
 }));
 
 import {
@@ -45,6 +46,7 @@ import {
   confirmReservationAction,
   createPendingReservationAction,
   rescheduleConfirmedReservationAction,
+  updateReservationAction,
 } from "@/modules/reservations/actions";
 
 describe("Server Actions de reservas (revalidación sin recursión)", () => {
@@ -85,6 +87,9 @@ describe("Server Actions de reservas (revalidación sin recursión)", () => {
     expect(await rescheduleConfirmedReservationAction(null, fd)).toEqual({
       success: "Reserva reprogramada correctamente.",
     });
-    expect(revalidatePathMock).toHaveBeenCalledTimes(9);
+    expect(await updateReservationAction(null, fd)).toEqual({
+      success: "Reserva actualizada correctamente.",
+    });
+    expect(revalidatePathMock).toHaveBeenCalledTimes(12);
   });
 });

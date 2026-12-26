@@ -6,6 +6,7 @@ import {
   validateConfirmReservationInput,
   validatePendingReservationInput,
   validateRescheduleReservationInput,
+  validateUpdateReservationInput,
 } from "@/modules/reservations";
 
 describe("Validaciones de reservas manuales pendientes (Bloque 3A)", () => {
@@ -240,5 +241,47 @@ describe("Validaciones de reservas manuales pendientes (Bloque 3A)", () => {
         "America/Bogota"
       ).valid
     ).toBe(false);
+  });
+
+  it("valida edición completa de reservas (Bloque 5C-1)", () => {
+    expect(
+      validateUpdateReservationInput(
+        {
+          reservationId: "invalido",
+          unitId: validUnitId,
+          guestName: "María Gómez",
+          guestPhone: "3105551234",
+          adults: 2,
+          checkIn: "2026-05-12",
+          checkOut: "2026-05-14",
+          now,
+        },
+        "America/Bogota"
+      ).valid
+    ).toBe(false);
+
+    const valid = validateUpdateReservationInput(
+      {
+        reservationId: validUnitId,
+        unitId: validUnitId,
+        guestName: "María Gómez",
+        guestPhone: "+57 310 555 1234",
+        adults: 2,
+        children: 1,
+        checkIn: "2026-05-12",
+        checkOut: "2026-05-15",
+        agreedPrice: "420000",
+        notes: "Editada",
+        now,
+      },
+      "America/Bogota"
+    );
+
+    expect(valid.valid).toBe(true);
+    if (valid.valid) {
+      expect(valid.data.reservationId).toBe(validUnitId);
+      expect(valid.data.nights).toBe(3);
+      expect(valid.data.agreedPrice).toBe("420000.00");
+    }
   });
 });

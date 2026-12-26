@@ -217,6 +217,47 @@ export function validatePendingReservationInput(
   };
 }
 
+export interface UpdateReservationInput extends CreatePendingReservationInput {
+  reservationId: string;
+}
+
+export interface ValidatedUpdateReservationInput
+  extends ValidatedPendingReservationInput {
+  reservationId: string;
+}
+
+export type UpdateReservationValidationResult =
+  | { valid: true; data: ValidatedUpdateReservationInput }
+  | { valid: false; error: string };
+
+/**
+ * Valida la entrada de edición completa de una reserva (`pending` o `confirmed`).
+ * Reutiliza todas las reglas de huéspedes, fechas, zona horaria y precio acordado.
+ */
+export function validateUpdateReservationInput(
+  input: UpdateReservationInput,
+  timezone = "America/Bogota"
+): UpdateReservationValidationResult {
+  const reservationId =
+    typeof input.reservationId === "string" ? input.reservationId.trim() : "";
+  if (!isValidUuid(reservationId)) {
+    return { valid: false, error: "Identificador de reserva inválido." };
+  }
+
+  const baseResult = validatePendingReservationInput(input, timezone);
+  if (!baseResult.valid) {
+    return baseResult;
+  }
+
+  return {
+    valid: true,
+    data: {
+      ...baseResult.data,
+      reservationId,
+    },
+  };
+}
+
 export interface ConfirmReservationInput {
   reservationId: string;
   agreedPrice?: number | string | null;

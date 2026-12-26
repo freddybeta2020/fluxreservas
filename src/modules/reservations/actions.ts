@@ -8,6 +8,7 @@ import {
   confirmReservation,
   createPendingReservation,
   rescheduleConfirmedReservation,
+  updateReservation,
 } from "./service";
 
 export type ReservationActionState = {
@@ -175,5 +176,49 @@ export async function rescheduleConfirmedReservationAction(
 
   return {
     success: "Reserva reprogramada correctamente.",
+  };
+}
+
+/**
+ * Server Action protegida para editar completamente una reserva `pending` o `confirmed`.
+ * Ignora cualquier `organizationId` o `estimatedPrice` enviado desde el navegador.
+ */
+export async function updateReservationAction(
+  _prevState: ReservationActionState,
+  formData: FormData
+): Promise<ReservationActionState> {
+  const user = await requireAuthenticatedUser();
+  const ownership = await requireActiveOwnerOrganization(user.id);
+
+  if (!ownership.ok) {
+    return { error: ownership.error };
+  }
+
+  const result = await updateReservation(
+    ownership.organization.organizationId,
+    user.id,
+    {
+      reservationId: getStringField(formData.get("reservationId")),
+      unitId: getStringField(formData.get("unitId")),
+      guestName: getStringField(formData.get("guestName")),
+      guestPhone: getStringField(formData.get("guestPhone")),
+      guestEmail: getStringField(formData.get("guestEmail")),
+      adults: getStringField(formData.get("adults")),
+      children: getStringField(formData.get("children")) || "0",
+      checkIn: getStringField(formData.get("checkIn")),
+      checkOut: getStringField(formData.get("checkOut")),
+      agreedPrice: getStringField(formData.get("agreedPrice")),
+      notes: getStringField(formData.get("notes")),
+    }
+  );
+
+  if (!result.ok) {
+    return { error: result.error };
+  }
+
+  revalidateReservationPaths();
+
+  return {
+    success: "Reserva actualizada correctamente.",
   };
 }

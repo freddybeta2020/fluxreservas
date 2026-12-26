@@ -51,7 +51,8 @@ de la aplicación.
 - [ ] Entrega Técnica 4 — Bloque 3A (Completado en rama `feat/entrega-4-availability-reservations`): Creación de reservas manuales en estado `pending` (`createPendingReservation`, `createPendingReservationAction`) sin inserción en `UNIT_OCCUPANCY`, recálculo de `estimatedPrice` en servidor, validación de capacidad/fechas/zona horaria, `FOR UPDATE` sobre unidad, auditoría `reservation.created` sin PII y pruebas unitarias/integración.
 - [ ] Entrega Técnica 4 — Bloque 3B (Completado en rama `feat/entrega-4-availability-reservations`): Ciclo de vida de reservas (`confirmReservation`, `cancelReservation`, `rescheduleConfirmedReservation` y Server Actions protegidas) con orden consistente de bloqueos (`units` -> `reservations` -> `unit_occupancy`), `FOR UPDATE` en `archiveUnit`, manejo atómico de `EXCLUDE USING GiST` (`23P01`) con rollback transaccional, auditoría sin PII y pruebas de concurrencia.
 - [ ] Entrega Técnica 4 — Bloque 5A (Completado, rediseñado y optimizado responsive en rama `feat/entrega-4-availability-reservations`): Calendario administrativo visual estilo Google Calendar en `/dashboard/calendario` (`AdminCalendarView`, 7 columnas Lunes a Domingo, Mobile-First sin desbordamiento desde 320px, selector de unidad al 100% en móvil, barra compacta de navegación/métricas/leyenda, barras verdes y naranjas con entrada/salida el mismo día `[check_in, check_out)`).
-- [ ] Entrega Técnica 4 — Bloque 5B (Completado en rama `feat/entrega-4-availability-reservations`): Gestión administrativa de reservas (`/dashboard/reservas`) con filtros por estado/unidad/fecha, creación manual `pending` (`+ Nueva reserva`), confirmación, cancelación, reprogramación, detalles y bloqueo/liberación manual integrada desde `/dashboard/calendario` con selección de fechas/rangos. Pendiente revisión/PR hacia `main`.
+- [ ] Entrega Técnica 4 — Bloque 5B (Completado en rama `feat/entrega-4-availability-reservations`): Gestión administrativa de reservas (`/dashboard/reservas`) con filtros por estado/unidad/fecha, creación manual `pending` (`+ Nueva reserva`), confirmar, cancelar, reprogramar, detalles y bloqueo/liberación manual integrada desde `/dashboard/calendario` con selección de fechas/rangos.
+- [ ] Entrega Técnica 4 — Bloque 5C-1 (Completado en rama `feat/entrega-4-availability-reservations`): Edición segura de reservas (`validateUpdateReservationInput`, `updateReservation`, `updateReservationAction`) para estados `pending` y `confirmed` (rechaza `cancelled`) con bloqueo determinístico de unidades (`FOR UPDATE` ordenado por UUID anti-deadlock), actualización atómica de `unit_occupancy` con rollback `23P01` y auditoría `reservation.updated` sin PII. Pendiente Bloque 5C-2 (interfaz de edición y selector visual inteligente de fechas).
 
 ---
 
@@ -103,10 +104,10 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 10 archivos de pruebas, 51 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 4/4; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5).
+Ejecutadas (`npm run test:unit`): 10 archivos de pruebas, 52 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 5/5; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5).
 
 Pruebas de integración:
-Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration`): 8 archivos, 32/32 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5 cubriendo bloqueos consecutivos, `23P01`, concurrencia simultánea y liberación; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2 cubriendo listado, filtros y bloqueos activos con aislamiento multi-tenant).
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`): 9 archivos, 36/36 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2; `reservations-update.test.ts`: 4/4 cubriendo edición `pending`/`confirmed`, rechazo `cancelled`, capacidad, cambio de unidad/fechas con rollback `23P01`, concurrencia cruzada sin deadlock, aislamiento multi-tenant y auditoría sin PII).
 
 Pruebas E2E (`npm run test:e2e`):
 28/28 aprobadas en escritorio y móvil (`40.0s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`, regresión de interacción en React 19 (`tests/e2e/reservations-form-regression.spec.ts`) y prueba E2E real autenticada contra Next.js + Supabase Auth + PostgreSQL (`tests/e2e/reservations-real-e2e.spec.ts`: hidratación, bloqueo sin GET, `POST` Server Action, confirmación y persistencia tras recargar).
@@ -166,13 +167,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 4 - Bloque 5B (Gestión Administrativa de Reservas y Bloqueos) en rama `feat/entrega-4-availability-reservations`.
+Entrega Técnica 4 - Bloque 5C-1 (Edición Segura de Reservas) en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Implementada la ruta protegida `/dashboard/reservas` (`ReservationsManager`, filtros por estado/unidad/fecha, `+ Nueva reserva`, confirmar, reprogramar y cancelar con confirmación explícita) e integración completa en `/dashboard/calendario` (selección interactiva de fechas/rangos, `+ Bloquear fechas` y liberación de bloqueos manuales activos), reutilizando las Server Actions y servicios transaccionales existentes.
+Implementados `validateUpdateReservationInput`, `updateReservation` y `updateReservationAction` para editar reservas `pending` y `confirmed` (rechazando `cancelled`) con bloqueo determinístico de unidades (`FOR UPDATE` ordenado por UUID anti-deadlock), recálculo de `estimatedPrice` en servidor, actualización atómica de `unit_occupancy` con rollback `23P01` y auditoría `reservation.updated` sin PII.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (44/44), `npm run test:integration` (32/32), `npm run test:e2e` (24/24) e inspección visual de capturas en 320, 375, 390, 768, 1024 y 1440 px.
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (52/52) y `npm run test:integration` (36/36 contra Supabase PostgreSQL real).
 
 ---
 

@@ -20,10 +20,12 @@ import {
   validateConfirmReservationInput,
   validatePendingReservationInput,
   validateRescheduleReservationInput,
+  validateUpdateReservationInput,
   type CancelReservationInput,
   type ConfirmReservationInput,
   type CreatePendingReservationInput,
   type RescheduleReservationInput,
+  type UpdateReservationInput,
 } from "./validation";
 
 export type ReservationStatus = "pending" | "confirmed" | "cancelled";
@@ -953,6 +955,361 @@ export async function rescheduleConfirmedReservation(
         ok: false,
         error:
           "Las nuevas fechas seleccionadas se solapan con otra reserva o bloqueo activo.",
+      };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Edita una reserva en estado `pending` o `confirmed` dentro de `withTenantContext`:
+ * - Rechaza reservas `cancelled`.
+ * - Adquiere bloqueos `FOR UPDATE` en orden determinístico (`units` ordenados por UUID -> `reservations`)
+ *   para evitar deadlocks en cambios de unidad concurrentes.
+ * - Valida unidad activa, capacidad, fechas y recalcula `estimatedPrice` en servidor.
+ * - Si la reserva es `confirmed` y cambian unidad o fechas, actualiza atómicamente `unit_occupancy`
+ *   protegido por `EXCLUDE USING GiST` (`23P01`).
+ * - Registra `reservation.updated` en `audit_logs` sin PII.
+ */
+export async function updateReservation(
+  organizationId: string,
+  actorUserId: string,
+  input: UpdateReservationInput
+): Promise<ReservationMutationResult> {
+  if (!isValidUuid(organizationId)) {
+    return { ok: false, error: "Identificador de organización inválido." };
+  }
+  if (!isValidUuid(actorUserId)) {
+    return { ok: false, error: "Identificador de usuario inválido." };
+  }
+  if (typeof input.reservationId !== "string" || !isValidUuid(input.reservationId)) {
+    return { ok: false, error: "Identificador de reserva inválido." };
+  }
+  if (typeof input.unitId !== "string" || !isValidUuid(input.unitId)) {
+    return { ok: false, error: "Identificador de unidad inválido." };
+  }
+
+  const validOrgId = organizationId.trim();
+  const validActorId = actorUserId.trim();
+  const validReservationId = input.reservationId.trim();
+  const validTargetUnitId = input.unitId.trim();
+
+  try {
+    return await withTenantContext(validOrgId, async (tx) => {
+      const refResult = await tx.execute(sql`
+        SELECT unit_id
+        FROM reservations
+        WHERE id = ${validReservationId}::uuid
+          AND organization_id = ${validOrgId}::uuid
+      `);
+      const refRows = refResult as unknown as Array<{ unit_id: string }>;
+      const existingRef = refRows[0];
+
+      if (!existingRef) {
+        return {
+          ok: false,
+          error: "La reserva no existe o no pertenece a tu organización.",
+        };
+      }
+
+      // Bloqueo determinístico de unidades en orden lexicográfico para evitar deadlocks AB-BA
+      const unitIdsToLock = Array.from(
+        new Set([existingRef.unit_id, validTargetUnitId])
+      ).sort();
+
+      const unitMap = new Map<
+        string,
+        {
+          id: string;
+          status: string;
+          deletedAt: Date | null;
+          propertyDeletedAt: Date | null;
+          capacity: number;
+          basePrice: string | null;
+          currency: string;
+          timezone: string;
+        }
+      >();
+
+      for (const uid of unitIdsToLock) {
+        const unitLockResult = await tx.execute(sql`
+          SELECT
+            u.id,
+            u.status,
+            u.deleted_at,
+            p.deleted_at AS property_deleted_at,
+            u.capacity,
+            u.base_price,
+            u.currency,
+            p.timezone
+          FROM units u
+          INNER JOIN properties p
+            ON p.id = u.property_id
+           AND p.organization_id = u.organization_id
+          WHERE u.id = ${uid}::uuid
+            AND u.organization_id = ${validOrgId}::uuid
+          FOR UPDATE OF u
+        `);
+
+        const unitRows = unitLockResult as unknown as Array<{
+          id: string;
+          status: string;
+          deleted_at: Date | null;
+          property_deleted_at: Date | null;
+          capacity: number;
+          base_price: string | null;
+          currency: string;
+          timezone: string;
+        }>;
+        const row = unitRows[0];
+        if (row) {
+          unitMap.set(row.id, {
+            id: row.id,
+            status: row.status,
+            deletedAt: row.deleted_at,
+            propertyDeletedAt: row.property_deleted_at,
+            capacity: Number(row.capacity),
+            basePrice: row.base_price,
+            currency: row.currency,
+            timezone: row.timezone,
+          });
+        }
+      }
+
+      const reservationLockResult = await tx.execute(sql`
+        SELECT
+          id,
+          organization_id,
+          unit_id,
+          guest_name,
+          guest_email,
+          guest_phone,
+          adults,
+          children,
+          check_in::text AS check_in,
+          check_out::text AS check_out,
+          estimated_price::text AS estimated_price,
+          agreed_price::text AS agreed_price,
+          currency,
+          status,
+          notes,
+          created_at,
+          updated_at
+        FROM reservations
+        WHERE id = ${validReservationId}::uuid
+          AND organization_id = ${validOrgId}::uuid
+        FOR UPDATE
+      `);
+
+      const resRows = reservationLockResult as unknown as Array<{
+        id: string;
+        organization_id: string;
+        unit_id: string;
+        guest_name: string;
+        guest_email: string | null;
+        guest_phone: string;
+        adults: number;
+        children: number;
+        check_in: string;
+        check_out: string;
+        estimated_price: string;
+        agreed_price: string | null;
+        currency: string;
+        status: string;
+        notes: string | null;
+        created_at: Date;
+        updated_at: Date;
+      }>;
+      const resRow = resRows[0];
+      if (!resRow) {
+        return {
+          ok: false,
+          error: "La reserva no existe o no pertenece a tu organización.",
+        };
+      }
+
+      if (resRow.status === "cancelled") {
+        return {
+          ok: false,
+          error: "No se pueden editar reservas canceladas.",
+        };
+      }
+
+      const targetUnit = unitMap.get(validTargetUnitId);
+      if (
+        !targetUnit ||
+        targetUnit.deletedAt !== null ||
+        targetUnit.propertyDeletedAt !== null ||
+        targetUnit.status !== "active"
+      ) {
+        return {
+          ok: false,
+          error:
+            "La unidad seleccionada no existe, no pertenece a tu organización o no está activa.",
+        };
+      }
+
+      const validation = validateUpdateReservationInput(
+        input,
+        targetUnit.timezone
+      );
+      if (!validation.valid) {
+        return { ok: false, error: validation.error };
+      }
+
+      const data = validation.data;
+      if (data.totalGuests > targetUnit.capacity) {
+        return {
+          ok: false,
+          error: `El total de huéspedes (${data.totalGuests}) supera la capacidad máxima de la unidad (${targetUnit.capacity}).`,
+        };
+      }
+
+      const estimatedPrice = calculateEstimatedPrice(
+        data.nights,
+        targetUnit.basePrice
+      );
+      const currency = targetUnit.currency || "COP";
+      const now = new Date();
+      const unitOrDatesChanged =
+        data.unitId !== resRow.unit_id ||
+        data.checkIn !== resRow.check_in ||
+        data.checkOut !== resRow.check_out;
+
+      let occupancyId: string | undefined;
+
+      if (resRow.status === "confirmed" && unitOrDatesChanged) {
+        await tx
+          .update(unitOccupancy)
+          .set({
+            status: "released",
+            releasedAt: now,
+          })
+          .where(
+            and(
+              eq(unitOccupancy.organizationId, validOrgId),
+              eq(unitOccupancy.reservationId, resRow.id),
+              eq(unitOccupancy.status, "active")
+            )
+          );
+
+        const [newOccupancy] = await tx
+          .insert(unitOccupancy)
+          .values({
+            organizationId: validOrgId,
+            unitId: data.unitId,
+            reservationId: resRow.id,
+            occupancyType: "reservation",
+            status: "active",
+            startDate: data.checkIn,
+            endDate: data.checkOut,
+            reason: null,
+            createdByUserId: validActorId,
+          })
+          .returning({ id: unitOccupancy.id });
+
+        if (!newOccupancy) {
+          throw new Error("Failed to update occupancy for edited reservation.");
+        }
+        occupancyId = newOccupancy.id;
+      }
+
+      const [updated] = await tx
+        .update(reservations)
+        .set({
+          unitId: data.unitId,
+          guestName: data.guestName,
+          guestEmail: data.guestEmail,
+          guestPhone: data.guestPhone,
+          adults: data.adults,
+          children: data.children,
+          checkIn: data.checkIn,
+          checkOut: data.checkOut,
+          estimatedPrice,
+          agreedPrice: data.agreedPrice,
+          currency,
+          notes: data.notes,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(reservations.id, resRow.id),
+            eq(reservations.organizationId, validOrgId)
+          )
+        )
+        .returning({
+          id: reservations.id,
+          organizationId: reservations.organizationId,
+          unitId: reservations.unitId,
+          guestName: reservations.guestName,
+          guestEmail: reservations.guestEmail,
+          guestPhone: reservations.guestPhone,
+          adults: reservations.adults,
+          children: reservations.children,
+          checkIn: reservations.checkIn,
+          checkOut: reservations.checkOut,
+          estimatedPrice: reservations.estimatedPrice,
+          agreedPrice: reservations.agreedPrice,
+          currency: reservations.currency,
+          status: reservations.status,
+          notes: reservations.notes,
+          createdAt: reservations.createdAt,
+          updatedAt: reservations.updatedAt,
+        });
+
+      if (!updated) {
+        throw new Error("Failed to update reservation.");
+      }
+
+      const changedFields: string[] = [];
+      if (data.unitId !== resRow.unit_id) changedFields.push("unitId");
+      if (data.guestName !== resRow.guest_name) changedFields.push("guestName");
+      if (data.guestPhone !== resRow.guest_phone) changedFields.push("guestPhone");
+      if (data.guestEmail !== resRow.guest_email) changedFields.push("guestEmail");
+      if (data.adults !== Number(resRow.adults)) changedFields.push("adults");
+      if (data.children !== Number(resRow.children)) changedFields.push("children");
+      if (data.checkIn !== resRow.check_in) changedFields.push("checkIn");
+      if (data.checkOut !== resRow.check_out) changedFields.push("checkOut");
+      if (data.agreedPrice !== resRow.agreed_price) changedFields.push("agreedPrice");
+      if (data.notes !== resRow.notes) changedFields.push("notes");
+
+      await recordAuditEvent(tx, {
+        organizationId: validOrgId,
+        actorUserId: validActorId,
+        action: "reservation.updated",
+        entityType: "reservation",
+        entityId: updated.id,
+        metadata: {
+          unitId: data.unitId,
+          previousUnitId: resRow.unit_id,
+          checkIn: data.checkIn,
+          checkOut: data.checkOut,
+          nights: data.nights,
+          estimatedPrice,
+          currency,
+          status: updated.status,
+          unitOrDatesChanged,
+          changedFields,
+          ...(occupancyId ? { occupancyId } : {}),
+        },
+      });
+
+      return {
+        ok: true,
+        nights: data.nights,
+        ...(occupancyId ? { occupancyId } : {}),
+        reservation: {
+          ...updated,
+          status: updated.status === "confirmed" ? "confirmed" : "pending",
+        },
+      };
+    });
+  } catch (error) {
+    if (isPostgresExclusionViolation(error)) {
+      return {
+        ok: false,
+        error:
+          "Las fechas o unidad seleccionadas se solapan con otra reserva o bloqueo activo.",
       };
     }
     throw error;
