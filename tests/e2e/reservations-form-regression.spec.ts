@@ -138,6 +138,27 @@ async function buildReservationsManagerBrowserBundle(): Promise<string> {
             notes: null,
             createdAtIso: "2026-12-22T10:00:00.000Z",
           },
+          {
+            id: "res-confirmed-past",
+            unitId: "unit-1",
+            unitName: "Cabaña Roble",
+            unitStatus: "active",
+            unitCapacity: 4,
+            guestName: "Huésped Confirmado Pasado",
+            guestPhone: "3009998877",
+            guestEmail: null,
+            adults: 2,
+            children: 0,
+            checkIn: "2026-12-20",
+            checkOut: "2026-12-22",
+            nights: 2,
+            estimatedPrice: "360000.00",
+            agreedPrice: null,
+            currency: "COP",
+            status: "confirmed",
+            notes: "Ingreso previo",
+            createdAtIso: "2026-12-19T10:00:00.000Z",
+          },
         ],
       })
     );
@@ -264,7 +285,7 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
     );
   });
 
-  test("edición de adultos/niños, validación inmediata de capacidad, bloqueo de acciones simultáneas, descarte y anti-doble envío", async ({
+  test("edición de adultos/niños, validación inmediata con aria-describedby, vista dedicada, limpieza de errores, sincronización de calendario y conservación de filtros", async ({
     page,
   }) => {
     await page.setContent(`
@@ -276,62 +297,91 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
     `);
     await page.addScriptTag({ content: browserBundle });
 
-    // 11. Abrir Editar y 12. Bloquear acciones incompatibles
+    // Verificar capacidad en + Nueva reserva con aria-describedby y sin duplicados
+    await page.getByRole("button", { name: "+ Nueva reserva" }).click();
+    await page.getByLabel("Adultos *").fill("3");
+    await page.getByLabel("Niños").fill("2");
+    const createCapAlert = page.locator("#new-res-capacity-error");
+    await expect(createCapAlert).toContainText(
+      "Esta unidad admite máximo 4 huéspedes."
+    );
+    await expect(page.getByLabel("Adultos *")).toHaveAttribute(
+      "aria-describedby",
+      "new-res-capacity-error"
+    );
+    await page.getByLabel("Niños").fill("1");
+    await expect(createCapAlert).toHaveCount(0);
+    await page
+      .getByRole("region", { name: "Formulario de nueva reserva manual" })
+      .getByRole("button", { name: "Cancelar" })
+      .click();
+    await page.getByRole("button", { name: "Sí, descartar" }).click();
+
+    // Aplicar filtro de estado "Pendiente" antes de abrir vista dedicada
+    await page.getByLabel("Estado").selectOption("pending");
+    await expect(
+      page.getByRole("heading", { name: "Huésped Confirmado Pasado", level: 2 })
+    ).toHaveCount(0);
+
+    // 8-9. Abrir Editar -> vista dedicada oculta listado, filtros y otras tarjetas
     const editBtn = page.getByRole("button", { name: "Editar" });
     const confirmBtn = page.getByRole("button", { name: "Confirmar" });
     const cancelBtn = page.getByRole("button", { name: "Cancelar" });
 
     await editBtn.click();
-    await expect(confirmBtn).toBeDisabled();
-    await expect(cancelBtn).toBeDisabled();
+    await expect(
+      page.getByRole("region", { name: "Vista dedicada de edición de reserva" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Listado de reservas" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Filtros de reservas" })
+    ).toHaveCount(0);
+    await expect(confirmBtn).toHaveCount(0);
 
     const adultsInput = page.locator('[id^="edit-adults-"]');
     const childrenInput = page.locator('[id^="edit-children-"]');
+    const checkInInput = page.locator('[id^="edit-checkin-"]');
     const saveBtn = page.getByRole("button", { name: "Guardar cambios" });
 
-    // 1. Borrar el número 1 y 6. Dejar temporalmente vacío sin reemplazar por 1
+    // 1-6. Borrar 1, dejar vacío, escribir 2 y 3, bloquear negativo, flechas
     await expect(adultsInput).toHaveValue("1");
     await adultsInput.click();
     await adultsInput.press("Backspace");
     await expect(adultsInput).toHaveValue("");
     await expect(saveBtn).toBeDisabled();
 
-    // 2. Escribir 2 y 3. Escribir 3 (reemplazando)
     await adultsInput.pressSequentially("2");
     await expect(adultsInput).toHaveValue("2");
     await adultsInput.selectText();
     await adultsInput.pressSequentially("3");
     await expect(adultsInput).toHaveValue("3");
-
-    // 7. Introducir números negativos (se bloquea "-")
     await adultsInput.press("-");
     await expect(adultsInput).toHaveValue("3");
-
-    // 5. Utilizar flechas (ArrowUp -> 4)
     await adultsInput.press("ArrowUp");
     await expect(adultsInput).toHaveValue("4");
 
-    // 4. Pegar/ingresar un número en niños ("2") -> total 6 > capacidad 4
+    // 4-6. Capacidad excedida con aria-describedby y sin duplicados
     await childrenInput.fill("2");
-
-    // 8. Superar capacidad: alerta inmediata y campos resaltados
-    await expect(
-      page.getByRole("alert").filter({ hasText: "Esta unidad admite máximo 4 huéspedes." })
-    ).toBeVisible();
+    const editCapAlert = page.locator('[id^="edit-capacity-error-"]');
+    await expect(editCapAlert).toContainText(
+      "Esta unidad admite máximo 4 huéspedes."
+    );
+    const describedById = await adultsInput.getAttribute("aria-describedby");
+    expect(describedById).toMatch(/^edit-capacity-error-/);
     await expect(adultsInput).toHaveAttribute("aria-invalid", "true");
     await expect(childrenInput).toHaveAttribute("aria-invalid", "true");
     await expect(saveBtn).toBeDisabled();
 
-    // 9. Corregir capacidad (3 adultos + 1 niño = 4)
+    // Corregir capacidad -> desaparece alerta
     await adultsInput.fill("3");
     await childrenInput.fill("1");
-    await expect(
-      page.getByRole("alert").filter({ hasText: "Esta unidad admite máximo 4 huéspedes." })
-    ).toHaveCount(0);
+    await expect(editCapAlert).toHaveCount(0);
     await expect(saveBtn).toBeEnabled();
 
-    // 13. Descartar cambios con confirmación de cambios sin guardar
-    await page.getByRole("button", { name: "Descartar cambios" }).click();
+    // 11-12. Volver al listado / Descartar con cambios pendientes y conservar filtros
+    await page.getByRole("button", { name: "← Volver al listado" }).click();
     await expect(
       page.getByText("Tienes cambios sin guardar. ¿Deseas descartarlos?")
     ).toBeVisible();
@@ -340,9 +390,12 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
 
     await page.getByRole("button", { name: "Descartar cambios" }).click();
     await page.getByRole("button", { name: "Sí, descartar" }).click();
-    await expect(saveBtn).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Listado de reservas" })
+    ).toBeVisible();
+    await expect(page.getByLabel("Estado")).toHaveValue("pending");
 
-    // 12b. Bloqueo de acciones incompatibles al abrir Confirmar y Cancelar
+    // Bloqueo de acciones incompatibles en Confirmar y Cancelar
     await confirmBtn.click();
     await expect(editBtn).toBeDisabled();
     await expect(cancelBtn).toBeDisabled();
@@ -353,29 +406,37 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
     await expect(confirmBtn).toBeDisabled();
     await page.getByRole("button", { name: "Mantener reserva" }).click();
 
-    // 10. Conservar datos ante error del servidor + 14. Guardar + 15. Evitar doble envío
+    // 1-2 & 7. Error persistente de servidor se limpia al corregir fecha + sincronización del calendario
     await editBtn.click();
-    await adultsInput.fill("2");
-    await childrenInput.fill("1");
     await page.evaluate(() => {
       const w = window as unknown as {
         __nextUpdateResult: unknown;
         __updateDelayMs: number;
       };
-      w.__nextUpdateResult = { error: "Error simulado al actualizar" };
+      w.__nextUpdateResult = {
+        error: "La fecha de entrada no puede ser anterior al día actual.",
+      };
       w.__updateDelayMs = 0;
     });
     await saveBtn.click();
     await expect(
       page
         .getByRole("alert")
-        .filter({ hasText: "Error simulado al actualizar" })
-        .first()
+        .filter({ hasText: "La fecha de entrada no puede ser anterior al día actual." })
     ).toBeVisible();
-    await expect(adultsInput).toHaveValue("2");
-    await expect(childrenInput).toHaveValue("1");
 
-    // Guardar correctamente evitando doble clic durante envío lento
+    await checkInInput.fill("2027-01-10");
+    await page.locator('[id^="edit-checkout-"]').fill("2027-01-12");
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "La fecha de entrada no puede ser anterior al día actual." })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Vista dedicada de edición de reserva" })
+    ).toContainText("Enero 2027");
+
+    // 13-15. Guardar evitando doble envío
     await page.evaluate(() => {
       const w = window as unknown as {
         __nextUpdateResult: unknown;
@@ -398,7 +459,22 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
       () => (window as unknown as { __actionCalls: { update: number } }).__actionCalls.update
     );
     expect(updateCalls).toBe(1);
-    await expect(confirmBtn).toBeEnabled();
-    await expect(cancelBtn).toBeEnabled();
+
+    // 3. Editar reserva confirmada con fechas pasadas (2026-12-20 -> 2026-12-22) sin cambiar intervalo
+    await page.getByLabel("Estado").selectOption("confirmed");
+    await page.getByRole("button", { name: "Editar" }).click();
+    await page.locator('[id^="edit-guest-name-"]').fill("Confirmado Editado");
+    await page.evaluate(() => {
+      const w = window as unknown as { __actionCalls: { update: number } };
+      w.__actionCalls.update = 0;
+    });
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByRole("status")).toContainText(
+      "Reserva actualizada correctamente."
+    );
+    const pastEditCalls = await page.evaluate(
+      () => (window as unknown as { __actionCalls: { update: number } }).__actionCalls.update
+    );
+    expect(pastEditCalls).toBe(1);
   });
 });

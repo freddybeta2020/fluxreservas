@@ -1149,8 +1149,17 @@ export async function updateReservation(
         };
       }
 
+      const datesUnchanged =
+        typeof input.checkIn === "string" &&
+        typeof input.checkOut === "string" &&
+        input.checkIn.trim() === resRow.check_in &&
+        input.checkOut.trim() === resRow.check_out;
+
       const validation = validateUpdateReservationInput(
-        input,
+        {
+          ...input,
+          allowPastDates: input.allowPastDates ?? datesUnchanged,
+        },
         targetUnit.timezone
       );
       if (!validation.valid) {

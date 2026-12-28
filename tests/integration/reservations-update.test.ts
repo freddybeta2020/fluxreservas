@@ -392,5 +392,59 @@ describe.skipIf(!hasDatabaseUrl)(
       expect(typeof res1.ok).toBe("boolean");
       expect(typeof res2.ok).toBe("boolean");
     });
+
+    it("permite editar huésped/notas de una reserva confirmed con fechas pasadas si no cambia el intervalo, pero rechaza cambiar a otra fecha pasada", async () => {
+      const created = await createPendingReservation(orgAId, actorUserId, {
+        unitId: unit1Id,
+        guestName: "Estadia Pasada",
+        guestPhone: "3160001122",
+        adults: 2,
+        checkIn: "2024-05-10",
+        checkOut: "2024-05-12",
+        allowPastDates: true,
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) return;
+
+      const confirmed = await confirmReservation(orgAId, actorUserId, {
+        reservationId: created.reservation.id,
+        allowPastDates: true,
+      });
+      expect(confirmed.ok).toBe(true);
+
+      // Edición de datos sin cambiar [2024-05-10, 2024-05-12) -> debe permitirse
+      const editGuestOnly = await updateReservation(orgAId, actorUserId, {
+        reservationId: created.reservation.id,
+        unitId: unit1Id,
+        guestName: "Estadia Pasada Editada",
+        guestPhone: "3160001199",
+        adults: 3,
+        children: 0,
+        checkIn: "2024-05-10",
+        checkOut: "2024-05-12",
+        notes: "Nota actualizada sin cambiar fechas",
+      });
+      expect(editGuestOnly.ok).toBe(true);
+      if (editGuestOnly.ok) {
+        expect(editGuestOnly.reservation.guestName).toBe("Estadia Pasada Editada");
+        expect(editGuestOnly.reservation.adults).toBe(3);
+      }
+
+      // Cambio de fechas hacia otra fecha pasada -> debe rechazarse
+      const movePast = await updateReservation(orgAId, actorUserId, {
+        reservationId: created.reservation.id,
+        unitId: unit1Id,
+        guestName: "Estadia Pasada Editada",
+        guestPhone: "3160001199",
+        adults: 3,
+        children: 0,
+        checkIn: "2024-05-11",
+        checkOut: "2024-05-13",
+      });
+      expect(movePast.ok).toBe(false);
+      if (!movePast.ok) {
+        expect(movePast.error).toContain("anterior al día actual");
+      }
+    });
   }
 );

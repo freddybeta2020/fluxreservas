@@ -37,9 +37,20 @@ export function SmartDateRangePicker({
       : todayIso.slice(0, 7);
 
   const [viewMonthKey, setViewMonthKey] = useState<string>(initialMonthKey);
+  const [prevCheckIn, setPrevCheckIn] = useState<string>(checkIn);
   const [selectingPhase, setSelectingPhase] = useState<"checkIn" | "checkOut">(
     "checkIn"
   );
+
+  if (checkIn !== prevCheckIn) {
+    setPrevCheckIn(checkIn);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(checkIn) && checkIn >= todayIso) {
+      setViewMonthKey(checkIn.slice(0, 7));
+    }
+    if (checkIn && (!checkOut || checkOut <= checkIn)) {
+      setSelectingPhase("checkOut");
+    }
+  }
 
   const monthInfo = parseCalendarMonthParam(viewMonthKey, todayIso);
   const gridSlots = buildMondayFirstMonthGrid(

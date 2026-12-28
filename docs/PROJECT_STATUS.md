@@ -105,13 +105,13 @@ Prioridad media:
 ## 6. Estado de las pruebas
 
 Pruebas unitarias:
-Ejecutadas (`npm run test:unit`): 11 archivos de pruebas, 54 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 5/5; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 5/5; `smart-date-picker.test.ts`: 2/2).
+Ejecutadas (`npm run test:unit`): 11 archivos de pruebas, 55 pruebas aprobadas (`modules.test.ts`: 1/1; `db-context.test.ts`: 10/10; `organizations-slug.test.ts`: 9/9; `properties-units-validation.test.ts`: 8/8; `availability-dates.test.ts`: 6/6; `reservations-validation.test.ts`: 5/5; `calendar-view.test.ts`: 4/4; `reservations-manager.test.ts`: 2/2; `reservations-actions.test.ts`: 2/2; `reservations-client-validation.test.ts`: 6/6; `smart-date-picker.test.ts`: 2/2).
 
 Pruebas de integración:
-Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`): 9 archivos, 36/36 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2; `reservations-update.test.ts`: 4/4 cubriendo edición `pending`/`confirmed`, rechazo `cancelled`, capacidad, cambio de unidad/fechas con rollback `23P01`, concurrencia cruzada sin deadlock, aislamiento multi-tenant y auditoría sin PII).
+Ejecutadas contra Supabase PostgreSQL (`npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`): 9 archivos, 37/37 pruebas aprobadas (`rls-and-occupancy.test.ts`: 6/6; `properties-units-quota.test.ts`: 3/3; `security-entrega-3.test.ts`: 3/3; `availability-query.test.ts`: 3/3; `manual-blocks.test.ts`: 5/5; `pending-reservations.test.ts`: 3/3; `reservations-lifecycle.test.ts`: 7/7; `reservations-queries.test.ts`: 2/2; `reservations-update.test.ts`: 5/5 cubriendo edición `pending`/`confirmed`, edición de datos con fechas originales pasadas sin cambio de intervalo, rechazo `cancelled`, capacidad, cambio de unidad/fechas con rollback `23P01`, concurrencia cruzada sin deadlock, aislamiento multi-tenant y auditoría sin PII).
 
 Pruebas E2E (`npm run test:e2e`):
-30/30 aprobadas en escritorio y móvil (`50.2s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`, regresión de interacción en React 19 (`tests/e2e/reservations-form-regression.spec.ts`: edición libre de adultos/niños, validación inmediata de capacidad, bloqueo de acciones simultáneas, descarte con confirmación y anti-doble envío) y prueba E2E real autenticada contra Next.js + Supabase Auth + PostgreSQL (`tests/e2e/reservations-real-e2e.spec.ts`: hidratación, bloqueo sin GET, `POST` Server Action, creación, edición completa y persistencia tras recargar).
+30/30 aprobadas en escritorio y móvil (`48.8s`), incluyendo protección sin sesión de `/dashboard/calendario` y `/dashboard/reservas`, regresión de interacción en React 19 (`tests/e2e/reservations-form-regression.spec.ts`: vista dedicada de edición, limpieza inmediata de errores obsoletos, capacidad junto a Adultos/Niños con `aria-describedby`, sincronización de `SmartDateRangePicker`, edición con fechas pasadas sin cambio de intervalo, conservación de filtros, descarte con confirmación y anti-doble envío) y prueba E2E real autenticada contra Next.js + Supabase Auth + PostgreSQL (`tests/e2e/reservations-real-e2e.spec.ts`).
 
 Pruebas end-to-end:
 Ejecutadas (`npm run test:e2e` en puerto aislado 3100): 18/18 pruebas aprobadas en 18.7s (`desktop-chromium` y `mobile-chromium`).
@@ -168,13 +168,13 @@ desarrollado ni probado.
 ## 10. Último avance
 
 Actividad:
-Entrega Técnica 4 - Ajustes finales UX Bloque 5C-2 en rama `feat/entrega-4-availability-reservations`.
+Entrega Técnica 4 - Corrección integral UX (Validaciones y Vista Dedicada de Edición, UX-03) en rama `feat/entrega-4-availability-reservations`.
 
 Resultado:
-Corregida la edición manual de adultos y niños en `+ Nueva reserva` y `Editar` (estado controlado en cadena sin reemplazo automático de campo vacío y bloqueo de negativos), añadida validación inmediata de capacidad (`"Esta unidad admite máximo X huéspedes."` con `role="alert"` y `aria-invalid`), bloqueo de acciones simultáneas incompatibles por fila, confirmación inline al descartar cambios sin guardar y prevención de doble envío.
+Corregida la persistencia de errores obsoletos (`updateState.error`, `createState.error`, `editInvalidFields`, `invalidFields`) sin duplicación entre cabecera y formulario; diferenciada la edición de datos de huésped/notas con fechas originales pasadas sin cambio de intervalo frente a la reprogramación; reubicada la alerta de capacidad inmediatamente debajo de `Adultos`/`Niños` con `aria-describedby` y `aria-invalid`; sincronizado `SmartDateRangePicker` ante cambios manuales en `checkIn`; e implementada la vista dedicada de edición que oculta listado y filtros, protege cambios pendientes (`Descartar cambios`, `← Volver al listado`, `beforeunload`) y conserva filtros al regresar.
 
 Evidencia:
-`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (54/54), `npm run test:integration -- --hookTimeout=30000` (36/36 contra Supabase PostgreSQL real), `npm run test:e2e` (30/30 en escritorio y móvil) e inspección visual responsive sin desbordamiento (`320, 375, 390, 768, 1024 y 1440 px`).
+`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (55/55), `npm run test:integration -- --hookTimeout=30000` (37/37 contra Supabase PostgreSQL real), `npm run test:e2e` (30/30 en escritorio y móvil en `48.8s`) e inspección visual responsive sin desbordamiento (`320, 375, 390, 768, 1024 y 1440 px`).
 
 ---
 

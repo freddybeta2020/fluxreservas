@@ -17,6 +17,8 @@ export interface ReservationDraftValidationInput {
   guestEmail: string;
   checkIn: string;
   checkOut: string;
+  originalCheckIn?: string;
+  originalCheckOut?: string;
   todayIso: string;
   adults: number | string;
   children: number | string;
@@ -148,7 +150,13 @@ export function validateReservationFormDraft(
     if (!ISO_DATE_REGEX.test(checkOut)) invalidFields.push("checkOut");
     errors.push("Debes seleccionar las fechas de entrada y salida.");
   } else {
-    if (checkIn < input.todayIso) {
+    const datesUnchanged =
+      input.originalCheckIn !== undefined &&
+      input.originalCheckOut !== undefined &&
+      checkIn === input.originalCheckIn &&
+      checkOut === input.originalCheckOut;
+
+    if (!datesUnchanged && checkIn < input.todayIso) {
       invalidFields.push("checkIn");
       errors.push("La fecha de entrada no puede ser anterior al día actual.");
     }

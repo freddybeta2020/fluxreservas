@@ -147,4 +147,45 @@ describe("Validaciones cliente y notificaciones del formulario de reservas", () 
     expect(html).toContain("2026-12-24");
     expect(html).toContain("2026-12-22");
   });
+
+  it("permite editar datos de una reserva con fechas originales pasadas si el intervalo no cambia, pero rechaza si se cambia a una fecha pasada", () => {
+    const unchanged = validateReservationFormDraft({
+      unitId: "unit-1",
+      unitCapacity: 4,
+      guestName: "Huésped Actualizado",
+      guestPhone: "3001234567",
+      guestEmail: "",
+      checkIn: "2026-12-20",
+      checkOut: "2026-12-22",
+      originalCheckIn: "2026-12-20",
+      originalCheckOut: "2026-12-22",
+      todayIso: "2026-12-25",
+      adults: "2",
+      children: "1",
+      agreedPrice: "",
+    });
+    expect(unchanged.valid).toBe(true);
+    expect(unchanged.error).toBeNull();
+
+    const changedToPast = validateReservationFormDraft({
+      unitId: "unit-1",
+      unitCapacity: 4,
+      guestName: "Huésped Actualizado",
+      guestPhone: "3001234567",
+      guestEmail: "",
+      checkIn: "2026-12-21",
+      checkOut: "2026-12-23",
+      originalCheckIn: "2026-12-20",
+      originalCheckOut: "2026-12-22",
+      todayIso: "2026-12-25",
+      adults: "2",
+      children: "1",
+      agreedPrice: "",
+    });
+    expect(changedToPast.valid).toBe(false);
+    expect(changedToPast.error).toContain(
+      "La fecha de entrada no puede ser anterior al día actual."
+    );
+    expect(changedToPast.invalidFields).toContain("checkIn");
+  });
 });

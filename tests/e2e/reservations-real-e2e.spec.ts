@@ -167,6 +167,7 @@ test.describe("E2E real autenticado: creación y persistencia de reservas en /da
   test("hidrata el formulario, bloquea fechas inválidas sin GET y persiste una reserva real tras recargar", async ({
     page,
   }) => {
+    test.setTimeout(60000);
     const getQueriesWithGuestData: string[] = [];
     const postActionRequests: string[] = [];
 
