@@ -1,7 +1,7 @@
 # FluxReservas | Contexto de continuidad para Copilot
 
 **Actualizado:** 29 de diciembre de 2026  
-**Estado:** Documento de continuidad sincronizado tras implementar la vista dedicada de `+ Nueva reserva` en la rama `feat/ux-dedicated-create-reservation` (Entrega 4 fusionada en `main` en `e3940b5`).
+**Estado:** Documento de continuidad sincronizado tras fusionar en `main` la Entrega 4 (PR #2, `e3940b5`) y la vista dedicada para crear reservas manuales (PR #3, `98c5fd2`).
 
 ## 1. Identidad y objetivo
 - **Marca prevista:** FluxReservas (nombre técnico anterior: FluxBooking). Dominio `fluxreservas.com` considerado; compra no confirmada.
@@ -39,7 +39,7 @@
 - `main` después de Entrega 3: merge **`ab99a1d`**, según Antigravity.
 - Rama de trabajo Entrega 4: **`feat/entrega-4-availability-reservations`**.
 - Bloque 1: **`75967b1`**; Bloque 2: **`1d754b7`**; Bloque 3A: **`70d0ee8`**; Bloque 3B: **`10ae190`** (doc `93434d2`); Bloque 5A: **`18a5811`**, rediseño **`996759b`**, compacto **`d1e635b`**, responsive **`a7397eb`** (`b52e4b7`); Bloque 5B: **`30b63e2`**, correcciones **`f0bc998`**, **`cab505a`**, **`be06296`**, **`5060ab7`**; Bloque 5C-1: **`9df1a65`**; Bloque 5C-2: **`a6a8594`**; ajustes UX **`72acc3d`**; corrección integral UX y vista dedicada (UX-03) en commit actual sobre esta rama.
-- Entrega 4 aún no se ha fusionado a `main`.
+- Entrega 4 fusionada en `main` (PR #2, merge `e3940b5`) y mejora UX de vista dedicada para `+ Nueva reserva` fusionada en `main` (PR #3, merge `98c5fd2`, desde `feat/ux-dedicated-create-reservation`, commit `5acb41f`).
 - GitHub Actions de Entrega 3 se reportó exitoso tras actualizar `actions/checkout` y `actions/setup-node` a v6.
 
 ## 5. Validaciones ejecutadas y resultados verificados
