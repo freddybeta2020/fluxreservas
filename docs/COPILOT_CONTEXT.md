@@ -1,7 +1,7 @@
 # FluxReservas | Contexto de continuidad para Copilot
 
-**Actualizado:** 27 de diciembre de 2026  
-**Estado:** Documento de continuidad sincronizado tras completar la corrección integral UX (validaciones y vista dedicada de edición UX-03) de la Entrega 4 en la rama `feat/entrega-4-availability-reservations`.
+**Actualizado:** 29 de diciembre de 2026  
+**Estado:** Documento de continuidad sincronizado tras implementar la vista dedicada de `+ Nueva reserva` en la rama `feat/ux-dedicated-create-reservation` (Entrega 4 fusionada en `main` en `e3940b5`).
 
 ## 1. Identidad y objetivo
 - **Marca prevista:** FluxReservas (nombre técnico anterior: FluxBooking). Dominio `fluxreservas.com` considerado; compra no confirmada.
@@ -49,8 +49,8 @@ Bloque 5C-2 (ejecutado tras los últimos cambios de código y pruebas):
 - `npm run test:unit`: **55/55 pruebas aprobadas** en 11 archivos (`reservations-client-validation.test.ts`: 6/6, `smart-date-picker.test.ts`: 2/2).
 - `npx dotenv run -f .env.local -- npm run test:integration -- --hookTimeout=30000`: **37/37 pruebas aprobadas** en 9 archivos contra Supabase PostgreSQL (`reservations-update.test.ts`: 5/5).
 - `npm run build`: **APROBADO**.
-- `npm run test:e2e`: **30/30 pruebas aprobadas** en escritorio y móvil (`48.8s`, incluyendo vista dedicada UX-03, limpieza de errores persistentes, capacidad con `aria-describedby`, sincronización de calendario, edición con fechas pasadas sin cambio de intervalo y flujo real en `reservations-real-e2e.spec.ts`).
-- Inspección visual responsive de la vista dedicada de edición + `SmartDateRangePicker`: **0 desbordamiento** en `320, 375, 390, 768, 1024 y 1440 px`.
+- `npm run test:e2e`: **30/30 pruebas aprobadas** en escritorio y móvil (`44.5s`, incluyendo vistas dedicadas de creación y edición, limpieza de errores persistentes, capacidad con `aria-describedby`, sincronización de calendario, edición con fechas pasadas sin cambio de intervalo y flujo real en `reservations-real-e2e.spec.ts`).
+- Inspección visual responsive de vistas dedicadas de creación y edición + `SmartDateRangePicker`: **0 desbordamiento** en `320, 375, 390, 768, 1024 y 1440 px`.
 
 ## 6. Riesgos y verificaciones pendientes
 - Antes de piloto: comprobar uso de rol PostgreSQL de mínimo privilegio (`flux_app`) en producción/runtime en lugar de rol privilegiado; pruebas E2E autenticadas con sesión real de Supabase y respaldo/restauración.

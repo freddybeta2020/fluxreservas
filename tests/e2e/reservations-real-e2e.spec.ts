@@ -207,11 +207,20 @@ test.describe("E2E real autenticado: creación y persistencia de reservas en /da
     });
     await expect(submitButton).toBeEnabled();
 
+    const isoDaysFromNow = (days: number): string => {
+      const d = new Date(Date.now() + days * 86_400_000);
+      return d.toISOString().slice(0, 10);
+    };
+    const futureCheckIn = isoDaysFromNow(5);
+    const invalidCheckOut = isoDaysFromNow(3);
+    const validCheckOut = isoDaysFromNow(7);
+    const editedCheckOut = isoDaysFromNow(9);
+
     // 4. Probar reserva inválida (fechas invertidas): muestra alerta y conserva datos
     await page.getByLabel("Nombre del huésped *").fill("Cliente Prueba");
     await page.getByLabel("Teléfono / WhatsApp *").fill("3001234567");
-    await page.getByLabel("Fecha de entrada *").fill("2026-12-28");
-    await page.getByLabel("Fecha de salida *").fill("2026-12-27");
+    await page.getByLabel("Fecha de entrada *").fill(futureCheckIn);
+    await page.getByLabel("Fecha de salida *").fill(invalidCheckOut);
     await page.getByLabel("Adultos *").fill("2");
     await page.getByLabel("Niños").fill("0");
 
@@ -231,8 +240,8 @@ test.describe("E2E real autenticado: creación y persistencia de reservas en /da
     expect(postActionRequests).toHaveLength(0);
     expect(getQueriesWithGuestData).toHaveLength(0);
 
-    // 5. Corregir fecha de salida a una válida (2026-12-30) y guardar reserva real
-    await page.getByLabel("Fecha de salida *").fill("2026-12-30");
+    // 5. Corregir fecha de salida a una válida y guardar reserva real
+    await page.getByLabel("Fecha de salida *").fill(validCheckOut);
     await submitButton.click();
 
     await expect(page.getByRole("status")).toContainText(
@@ -257,7 +266,7 @@ test.describe("E2E real autenticado: creación y persistencia de reservas en /da
     await page.getByRole("button", { name: "Editar" }).click();
     await page.locator('[id^="edit-guest-name-"]').fill("Cliente Editado");
     await page.locator('[id^="edit-children-"]').fill("1");
-    await page.locator('[id^="edit-checkout-"]').fill("2026-12-31");
+    await page.locator('[id^="edit-checkout-"]').fill(editedCheckOut);
     await page.getByRole("button", { name: "Guardar cambios" }).click();
 
     await expect(page.getByRole("status")).toContainText(
