@@ -297,8 +297,19 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
     `);
     await page.addScriptTag({ content: browserBundle });
 
-    // Verificar capacidad en + Nueva reserva con aria-describedby y sin duplicados
+    // Verificar vista dedicada + Nueva reserva, capacidad con aria-describedby y conservación de filtros
+    await page.getByLabel("Estado").selectOption("confirmed");
     await page.getByRole("button", { name: "+ Nueva reserva" }).click();
+    await expect(
+      page.getByRole("region", { name: "Listado de reservas" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Filtros de reservas" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "← Volver al listado" })
+    ).toBeVisible();
+
     await page.getByLabel("Adultos *").fill("3");
     await page.getByLabel("Niños").fill("2");
     const createCapAlert = page.locator("#new-res-capacity-error");
@@ -311,11 +322,9 @@ test.describe("Regresión interacción real del formulario /dashboard/reservas",
     );
     await page.getByLabel("Niños").fill("1");
     await expect(createCapAlert).toHaveCount(0);
-    await page
-      .getByRole("region", { name: "Formulario de nueva reserva manual" })
-      .getByRole("button", { name: "Cancelar" })
-      .click();
+    await page.getByRole("button", { name: "Descartar" }).click();
     await page.getByRole("button", { name: "Sí, descartar" }).click();
+    await expect(page.getByLabel("Estado")).toHaveValue("confirmed");
 
     // Aplicar filtro de estado "Pendiente" antes de abrir vista dedicada
     await page.getByLabel("Estado").selectOption("pending");

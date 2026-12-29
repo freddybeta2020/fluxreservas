@@ -497,6 +497,16 @@ export function ReservationsManager({
     );
   };
 
+  const requestExitCreateView = () => {
+    if (hasUnsavedCreateChanges) {
+      setConfirmDiscardCreate(true);
+    } else {
+      resetAndCloseCreateForm();
+    }
+  };
+
+  const isDedicatedView = editingReservation !== null || showCreateForm;
+
   const resetAndCloseCreateForm = () => {
     setShowCreateForm(false);
     setConfirmDiscardCreate(false);
@@ -612,7 +622,9 @@ export function ReservationsManager({
             <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
               {editingReservation
                 ? `${propertyName} · Modo edición (conservaremos tus filtros al regresar)`
-                : `${propertyName} · Zona horaria ${timezone}`}
+                : showCreateForm
+                  ? `${propertyName} · Nueva reserva (conservaremos tus filtros al regresar)`
+                  : `${propertyName} · Zona horaria ${timezone}`}
             </p>
           </div>
 
@@ -622,6 +634,15 @@ export function ReservationsManager({
                 type="button"
                 disabled={isUpdating}
                 onClick={requestExitEditView}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50 sm:text-sm"
+              >
+                ← Volver al listado
+              </button>
+            ) : showCreateForm ? (
+              <button
+                type="button"
+                disabled={isCreating}
+                onClick={requestExitCreateView}
                 className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50 sm:text-sm"
               >
                 ← Volver al listado
@@ -637,18 +658,21 @@ export function ReservationsManager({
                 <button
                   type="button"
                   disabled={!canEdit || activeUnits.length === 0}
-                  onClick={() => setShowCreateForm((prev) => !prev)}
+                  onClick={() => {
+                    setDismissedCreateServerError(true);
+                    setShowCreateForm(true);
+                  }}
                   className="inline-flex items-center justify-center rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                 >
-                  {showCreateForm ? "Cerrar formulario" : "+ Nueva reserva"}
+                  + Nueva reserva
                 </button>
               </>
             )}
           </div>
         </div>
 
-        {/* Resumen rápido (oculto en vista dedicada de edición) */}
-        {!editingReservation ? (
+        {/* Resumen rápido (oculto en vistas dedicadas de creación/edición) */}
+        {!isDedicatedView ? (
         <dl className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-2">
           <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1.5 text-center sm:px-2.5 sm:py-2 sm:text-left">
             <dt className="truncate text-[10px] font-medium uppercase text-slate-500 sm:text-xs">
@@ -1169,10 +1193,7 @@ export function ReservationsManager({
             );
           })()}
         </section>
-      ) : (
-        <>
-          {/* Formulario + Nueva reserva (siempre guarda como pending sin bloquear fechas) */}
-      {showCreateForm ? (
+      ) : showCreateForm ? (
         <section
           aria-label="Formulario de nueva reserva manual"
           className="rounded-xl border border-teal-200 bg-white p-4 shadow-sm sm:rounded-2xl sm:p-6"
@@ -1547,16 +1568,10 @@ export function ReservationsManager({
               <button
                 type="button"
                 disabled={isCreating}
-                onClick={() => {
-                  if (hasUnsavedCreateChanges) {
-                    setConfirmDiscardCreate(true);
-                  } else {
-                    resetAndCloseCreateForm();
-                  }
-                }}
+                onClick={requestExitCreateView}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                Cancelar
+                Descartar
               </button>
               <button
                 type="submit"
@@ -1578,8 +1593,8 @@ export function ReservationsManager({
             </div>
           </form>
         </section>
-      ) : null}
-
+      ) : (
+        <>
       {/* Filtros */}
       <section
         aria-label="Filtros de reservas"
