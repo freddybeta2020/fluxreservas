@@ -110,7 +110,7 @@ en el entorno de desarrollo.
 
 # FASE 5. DESARROLLO DEL MVP
 
-Estado: En progreso (Entrega Técnica 3 verificada con correcciones P0/P1)
+Estado: En progreso (Entrega Técnica 4 completada en rama; pendiente revisión y merge a `main`)
 
 ## Módulo 1. Usuarios
 
@@ -135,11 +135,11 @@ Estado: En progreso (Entrega Técnica 3 verificada con correcciones P0/P1)
 
 ## Módulo 4. Reservas
 
-- [ ] Calendario con intervalos `[check_in, check_out)`.
-- [ ] Bloqueo manual en `UNIT_OCCUPANCY`.
-- [ ] Registro y confirmación manual de reservas en panel.
-- [ ] Validación de disponibilidad y capacidad.
-- [ ] Prevención de reservas incompatibles (`EXCLUDE USING GiST`).
+- [x] Calendario con intervalos `[check_in, check_out)`.
+- [x] Bloqueo manual en `UNIT_OCCUPANCY`.
+- [x] Registro y confirmación manual de reservas en panel.
+- [x] Validación de disponibilidad y capacidad.
+- [x] Prevención de reservas incompatibles (`EXCLUDE USING GiST`).
 
 ## Módulo 5. Páginas públicas
 
@@ -155,7 +155,7 @@ Estado: En progreso (Entrega Técnica 3 verificada con correcciones P0/P1)
 
 - [ ] Dashboard.
 - [ ] Configuración general.
-- [ ] Gestión de reservas.
+- [x] Gestión de reservas.
 - [x] Gestión de unidades.
 
 Criterio de finalización:

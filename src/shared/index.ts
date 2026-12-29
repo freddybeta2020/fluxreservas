@@ -5,3 +5,4 @@
 export const SHARED_NAMESPACE = "shared" as const;
 
 export * from "./db";
+export * from "./dates";
